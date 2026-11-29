@@ -1,6 +1,19 @@
 <x-app-layout>
     <x-slot name="title">Manajemen Pengguna & Hak Akses</x-slot>
 
+    @push('styles')
+    <style>
+        .user-project-pills {
+            flex-wrap: nowrap;
+            scrollbar-width: thin;
+            padding-bottom: 4px;
+        }
+        @media (min-width: 768px) {
+            .user-project-pills { flex-wrap: wrap; }
+        }
+    </style>
+    @endpush
+
     <div class="flex items-center justify-between mb-4">
         <div>
             <h2 class="fw-700" style="font-size:20px;color:#0f172a;">Data Pengguna</h2>
@@ -18,10 +31,38 @@
         @endif
     </div>
 
+    {{-- Pill Filter Proyek / Lokasi --}}
+    @php
+        $pillQuery = array_filter([
+            'search' => request('search'),
+            'role' => request('role'),
+        ], fn ($value) => $value !== null && $value !== '');
+    @endphp
+    <div class="user-project-pills flex gap-2 mb-4" style="overflow-x:auto;">
+        @foreach($tabs as $tab)
+            @php
+                $tabQuery = $tab['key'] === 'all'
+                    ? $pillQuery
+                    : array_merge($pillQuery, ['project' => $tab['key']]);
+                $isActiveTab = $projectFilter === $tab['key'];
+            @endphp
+            <a href="{{ route('users.index', $tabQuery) }}"
+               class="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold transition-colors flex-shrink-0 {{ $isActiveTab ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200' }}">
+                <span>{{ $tab['label'] }}</span>
+                <span class="inline-flex items-center justify-center px-2 py-0.5 rounded-full text-xs font-bold {{ $isActiveTab ? 'bg-white/20 text-white' : 'bg-white text-slate-600 border border-slate-200' }}">
+                    {{ $tabCounts[$tab['key']] ?? 0 }}
+                </span>
+            </a>
+        @endforeach
+    </div>
+
     {{-- Filter Card --}}
     <div class="card mb-4">
         <div class="card-body" style="padding:16px 20px;">
             <form method="GET" class="flex gap-3" style="flex-wrap:wrap;align-items:flex-end;">
+                @if($projectFilter !== 'all')
+                    <input type="hidden" name="project" value="{{ $projectFilter }}">
+                @endif
                 <div style="flex:1;min-width:220px;">
                     <label class="form-label" style="font-size:12px;font-weight:600;color:#475569;">Cari Pengguna</label>
                     <div style="position:relative;">
@@ -42,7 +83,7 @@
                     <button type="submit" class="btn btn-secondary" style="height:38px;">
                         <x-lucide-filter /> Filter
                     </button>
-                    @if(request('search') || request('role'))
+                    @if(request('search') || request('role') || request('project'))
                     <a href="{{ route('users.index') }}" class="btn btn-secondary" style="height:38px;" title="Reset Filter">
                         <x-lucide-rotate-ccw />
                     </a>
@@ -112,14 +153,19 @@
                             @elseif($user->warehouses->count() > 0)
                                 <div class="flex gap-1" style="flex-wrap:wrap;">
                                     @foreach($user->warehouses as $wh)
-                                        <span class="badge badge-gray" style="font-size:11px;display:inline-flex;align-items:center;gap:4px;">
-                                            @if($wh->is_central)
-                                                <x-lucide-building-2 style="width:10px;height:10px;" />
-                                            @else
-                                                <x-lucide-map-pin style="width:10px;height:10px;" />
-                                            @endif
-                                            <span>{{ $wh->name }}</span>
-                                        </span>
+                                         <span class="badge badge-gray" style="font-size:11px;display:inline-flex;align-items:center;gap:4px;">
+                                             @if($wh->is_central)
+                                                 <x-lucide-building-2 style="width:10px;height:10px;" />
+                                             @else
+                                                 <x-lucide-map-pin style="width:10px;height:10px;" />
+                                             @endif
+                                             <span style="display:inline-flex;flex-direction:column;align-items:flex-start;line-height:1.25;">
+                                                 <span>{{ $wh->name }}</span>
+                                                 @if($wh->project)
+                                                     <span class="text-muted" style="font-size:10px;font-weight:500;">{{ $wh->project->name }}</span>
+                                                 @endif
+                                             </span>
+                                         </span>
                                     @endforeach
                                 </div>
                             @else
@@ -160,7 +206,15 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="6" class="text-center text-muted p-4">Belum ada data pengguna yang sesuai pencarian.</td>
+                        <td colspan="6" class="text-center p-4">
+                            <div class="flex flex-col items-center gap-2" style="padding:20px 0;">
+                                <x-lucide-users style="font-size:28px;color:#cbd5e1;" />
+                                <div class="text-muted" style="font-size:13px;">Belum ada data pengguna yang sesuai dengan filter yang dipilih.</div>
+                                <a href="{{ route('users.index') }}" class="btn btn-secondary btn-sm" style="font-weight:600;display:inline-flex;align-items:center;gap:6px;">
+                                    <x-lucide-rotate-ccw /> Reset Filter
+                                </a>
+                            </div>
+                        </td>
                     </tr>
                     @endforelse
                 </tbody>

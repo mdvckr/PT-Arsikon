@@ -223,6 +223,8 @@ class PurchaseOrderController extends Controller
             'order_date'                       => 'required|date',
             'expected_delivery'                => 'nullable|date|after_or_equal:order_date',
             'terms'                            => 'nullable|string',
+'payment_condition' => 'nullable|in:unpaid,dp,paid',
+            'dp_amount'                        => 'nullable|numeric|min:0',
             'notes'                            => 'nullable|string',
             'attachment'                       => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'mimetypes:image/jpeg,image/png,image/webp,application/pdf', 'max:10240', new \App\Rules\NoExecutableCode()],
             'items'                            => 'required|array|min:1',
@@ -401,7 +403,19 @@ class PurchaseOrderController extends Controller
             $attachmentPath = \App\Services\SecureUploadService::processAndStore($request->file('attachment'), 'purchase_orders', 'private');
         }
 
-        $po = DB::transaction(function () use ($validated, $supplierId, $supplierName, $deliveryWarehouseId, $materialRequestId, $attachmentPath) {
+        $paymentCondition = $validated['payment_condition'] ?? 'unpaid';
+        $dpAmount = (float) ($validated['dp_amount'] ?? 0);
+        if ($paymentCondition !== 'dp') {
+            $dpAmount = 0.0;
+        }
+        $totalAmountInput = collect($request->input('items', []))->sum(fn($i) => (float) ($i['quantity'] ?? 0) * (float) ($i['unit_price'] ?? 0));
+        if ($paymentCondition === 'dp' && ($dpAmount <= 0 || $dpAmount > $totalAmountInput + 0.001)) {
+            return back()->withInput()->withErrors([
+                'dp_amount' => 'Nominal DP harus lebih dari 0 dan tidak boleh melebihi total PO (Rp ' . number_format($totalAmountInput, 0, ',', '.') . ').'
+            ]);
+        }
+
+        $po = DB::transaction(function () use ($validated, $supplierId, $supplierName, $deliveryWarehouseId, $materialRequestId, $attachmentPath, $paymentCondition, $dpAmount) {
             $po = PurchaseOrder::create([
                 'supplier_id'           => $supplierId,
                 'supplier_name'         => $supplierName,
@@ -417,6 +431,8 @@ class PurchaseOrderController extends Controller
                 'order_date'            => $validated['order_date'],
                 'expected_delivery'     => $validated['expected_delivery'] ?? null,
                 'terms'                 => $validated['terms'] ?? null,
+                'payment_condition'     => $paymentCondition,
+                'dp_amount'             => $dpAmount,
                 'notes'                 => $validated['notes'] ?? null,
                 'attachment_path'       => $attachmentPath,
             ]);
@@ -522,7 +538,7 @@ class PurchaseOrderController extends Controller
 
         return redirect()->route('purchase-orders.show', $po)
             ->with('success', "PO #{$po->po_number} berhasil dibuat.")
-            ->with('show_print_prompt', true);
+            ->with('success', $msg);
     }
 
     public function show(PurchaseOrder $purchaseOrder)
@@ -748,6 +764,8 @@ class PurchaseOrderController extends Controller
             'order_date'                       => 'required|date',
             'expected_delivery'                => 'nullable|date|after_or_equal:order_date',
             'terms'                            => 'nullable|string',
+'payment_condition' => 'nullable|in:unpaid,dp,paid',
+            'dp_amount'                        => 'nullable|numeric|min:0',
             'notes'                            => 'nullable|string',
             'attachment'                       => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'mimetypes:image/jpeg,image/png,image/webp,application/pdf', 'max:10240', new \App\Rules\NoExecutableCode()],
             'items'                            => 'required|array|min:1',
@@ -791,7 +809,22 @@ class PurchaseOrderController extends Controller
             $newAttachmentPath = \App\Services\SecureUploadService::processAndStore($request->file('attachment'), 'purchase_orders', 'private');
         }
 
-        $po = DB::transaction(function () use ($validated, $supplierId, $supplierName, $deliveryWarehouseId, $purchaseOrder, $newAttachmentPath) {
+        $paymentCondition = $validated['payment_condition'] ?? ($purchaseOrder->payment_condition ?? 'unpaid');
+        $dpAmount = (float) ($validated['dp_amount'] ?? $purchaseOrder->dp_amount ?? 0);
+        if ($paymentCondition !== 'dp') {
+            $dpAmount = 0.0;
+        }
+        $totalAmountUpdate = collect($request->input('items', []))->sum(fn($i) => (float) ($i['quantity'] ?? 0) * (float) ($i['unit_price'] ?? 0));
+        if ($totalAmountUpdate <= 0) {
+            $totalAmountUpdate = (float) ($purchaseOrder->total_amount ?? 0);
+        }
+        if ($paymentCondition === 'dp' && ($dpAmount <= 0 || $dpAmount > $totalAmountUpdate + 0.001)) {
+            return back()->withInput()->withErrors([
+                'dp_amount' => 'Nominal DP harus lebih dari 0 dan tidak boleh melebihi total PO (Rp ' . number_format($totalAmountUpdate, 0, ',', '.') . ').'
+            ]);
+        }
+
+        $po = DB::transaction(function () use ($validated, $supplierId, $supplierName, $deliveryWarehouseId, $purchaseOrder, $newAttachmentPath, $paymentCondition, $dpAmount) {
             $po = PurchaseOrder::where('id', $purchaseOrder->id)->lockForUpdate()->firstOrFail();
 
             // 1. Kembalikan kuota sebelumnya pada item MR & PR
@@ -930,9 +963,8 @@ class PurchaseOrderController extends Controller
             if (in_array($po->status, ['approved', 'sent'])) {
                 $newStatus = 'draft';
             }
-
-            $updateFields = [
-                'supplier_id'            => $supplierId,
+        $updateFields = [
+            'supplier_id'            => $supplierId,
                 'supplier_name'          => $supplierName,
                 'contact_person'         => !empty(trim($validated['contact_person'] ?? '')) ? trim($validated['contact_person']) : null,
                 'material_request_id'    => $materialRequestId,
@@ -942,6 +974,8 @@ class PurchaseOrderController extends Controller
                 'order_date'             => $validated['order_date'],
                 'expected_delivery'      => $validated['expected_delivery'] ?? null,
                 'terms'                  => $validated['terms'] ?? null,
+                'payment_condition'      => $paymentCondition,
+                'dp_amount'              => $dpAmount,
                 'notes'                  => $validated['notes'] ?? null,
                 'status'                 => $newStatus,
                 'approved_by'            => ($newStatus === 'draft') ? null : $po->approved_by,
@@ -1323,7 +1357,7 @@ class PurchaseOrderController extends Controller
         return DB::transaction(function () use ($purchaseOrder) {
             $po = PurchaseOrder::where('id', $purchaseOrder->id)->lockForUpdate()->firstOrFail();
 
-            if ($po->created_by === auth()->id() && !auth()->user()->hasAnyRole(['Owner', 'Super Admin', 'Admin Pusat', 'Admin Pengadaan', 'Admin Pengadaan'])) {
+            if ($po->created_by === auth()->id() && !auth()->user()->hasAnyRole(['Owner', 'Super Admin', 'Admin Pusat'])) {
                 return back()->with('error', 'Pembuat PO tidak dapat menyetujui PO buatannya sendiri.');
             }
 

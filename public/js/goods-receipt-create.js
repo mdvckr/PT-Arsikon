@@ -109,6 +109,12 @@ function checkAndUpdateWarehouseLock() {
             hint.innerHTML = '';
         }
     }
+
+    // Sinkronkan chip read-only "Gudang" di header dengan gudang efektif (akun / tahapan / PO).
+    const chip = document.getElementById('warehouseActiveChip');
+    if (chip && whSelect.options.length > 0 && whSelect.selectedIndex >= 0 && whSelect.options[whSelect.selectedIndex]) {
+        chip.textContent = whSelect.options[whSelect.selectedIndex].text.trim().replace(/\s*\((Pusat|Proyek)\)\s*$/, '');
+    }
 }
 
 // ============================================================
@@ -519,17 +525,12 @@ function revertUnitToDropdown(idx) {
         sel.value = '';
         sel.dataset.manualUnit = 'false';
     }
-    syncAutoItemName(idx);
 }
 
 function syncAutoItemName(idx) {
     const nameInput = document.getElementById('item-name-' + idx);
     if (!nameInput) return;
 
-    const brandInput = document.getElementById('item-brand-' + idx);
-    const sizeInput = document.getElementById('item-size-' + idx);
-    const unitSelect = document.getElementById('item-unit-' + idx);
-    const unitCustomInput = document.getElementById('item-unit-custom-input-' + idx);
     const typeSelect = document.getElementById('item-type-select-' + idx);
     const typeInput = document.getElementById('item-type-input-' + idx);
 
@@ -546,45 +547,17 @@ function syncAutoItemName(idx) {
         nameInput.dataset.baseName = baseName;
     }
 
-    // Ambil size dan unit (brand tidak diikutsertakan agar merek tidak mengubah nama barang)
-    const size = sizeInput ? sizeInput.value.trim() : '';
-    let unit = '';
-    if (unitCustomInput && unitCustomInput.value.trim()) {
-        unit = unitCustomInput.value.trim();
-    } else if (unitSelect && unitSelect.value && unitSelect.value !== '__NEW_UNIT__') {
-        unit = unitSelect.value.trim();
-    }
-
-    // Rakit Nama Barang lengkap: [baseName] [size] [unit]
-    const parts = [];
-    if (baseName) {
-        parts.push(baseName);
-    }
-    if (size) {
-        const lowerBase = (baseName || '').toLowerCase();
-        const lowerSize = size.toLowerCase();
-        if (!lowerBase.split(/\s+/).includes(lowerSize) && !lowerBase.endsWith(lowerSize)) {
-            parts.push(size);
-        }
-    }
-    if (unit) {
-        const joinedSoFar = parts.join(' ').toLowerCase();
-        const lowerUnit = unit.toLowerCase();
-        if (!joinedSoFar.endsWith(lowerUnit) && !joinedSoFar.split(/\s+/).includes(lowerUnit)) {
-            parts.push(unit);
-        }
-    }
-
-    const fullName = parts.join(' ');
-    if (fullName) {
-        nameInput.value = fullName;
+    // Nama barang murni mengikuti baseName (kelompok atau input manual).
+    // Ukuran / Spesifikasi dan Satuan TIDAK ditambahkan secara otomatis ke nama barang.
+    if (nameInput.dataset.baseNameAuto === 'true' && baseName) {
+        nameInput.value = baseName;
     }
 
     // Auto-update SKU jika masih pola default MAT- / TL-
     const skuInput = document.getElementById('sku-input-' + idx);
     if (skuInput && (!skuInput.value || skuInput.value.startsWith('MAT-') || skuInput.value.startsWith('TL-'))) {
         const isTool = (document.getElementById('item-type-' + idx)?.value === 'tool');
-        skuInput.value = suggestCustomSku(fullName, isTool);
+        skuInput.value = suggestCustomSku(nameInput.value || baseName, isTool);
     }
 }
 
@@ -592,14 +565,10 @@ function onCustomNameInput(idx) {
     const nameInput = document.getElementById('item-name-' + idx);
     if (!nameInput) return;
 
-    const brandInput = document.getElementById('item-brand-' + idx);
-    const sizeInput = document.getElementById('item-size-' + idx);
-    const unitSelect = document.getElementById('item-unit-' + idx);
-    const unitCustomInput = document.getElementById('item-unit-custom-input-' + idx);
-
     let val = nameInput.value;
 
     if (!val || !val.trim()) {
+        const unitSelect = document.getElementById('item-unit-' + idx);
         if (unitSelect && unitSelect.dataset.manualUnit !== 'true') {
             unitSelect.value = '';
         }
@@ -609,29 +578,6 @@ function onCustomNameInput(idx) {
 
     // Auto-deteksi dan pilih satuan secara otomatis saat mengetik nama barang
     autoDetectUnitFromName(idx, val);
-
-    const size = sizeInput ? sizeInput.value.trim() : '';
-    let unit = '';
-    if (unitCustomInput && unitCustomInput.value.trim()) {
-        unit = unitCustomInput.value.trim();
-    } else if (unitSelect && unitSelect.value && unitSelect.value !== '__NEW_UNIT__') {
-        unit = unitSelect.value.trim();
-    }
-
-    // Lepaskan akhiran unit atau size jika ada untuk mengekstrak baseName murni (brand tidak mempengaruhi nama)
-    const suffixes = [
-        [size, unit].filter(Boolean).join(' '),
-        unit,
-        size
-    ].filter(Boolean);
-
-    for (let s = 0; s < suffixes.length; s++) {
-        const suf = suffixes[s];
-        if (suf && val.toLowerCase().endsWith(suf.toLowerCase()) && val.length > suf.length) {
-            val = val.slice(0, val.length - suf.length).trim();
-            break;
-        }
-    }
 
     nameInput.dataset.baseName = val;
     nameInput.dataset.baseNameAuto = 'false';
@@ -1141,7 +1087,6 @@ function switchRowToCustom(idx, isTool, initialData) {
         const initSize = initialData.size || initialData.custom_size || initialData.specification || '';
         sizeCell.innerHTML = '<input type="text" name="items[' + idx + '][size]" id="item-size-' + idx + '" class="form-control" '
             + 'placeholder="mis. 10mm, 60x60..." value="' + escHtml(initSize) + '" '
-            + 'oninput="syncAutoItemName(' + idx + ')" '
             + 'style="font-size:11.5px;height:38px;border-radius:7px;" title="Ukuran / Spesifikasi Barang">';
     }
 
@@ -1157,13 +1102,12 @@ function switchRowToCustom(idx, isTool, initialData) {
         unitCell.innerHTML = '<div id="unit-wrapper-' + idx + '">'
             + '<div id="unit-select-wrap-' + idx + '" style="display:flex;align-items:center;gap:4px;">'
             + '<select name="items[' + idx + '][custom_unit]" id="item-unit-' + idx + '" class="form-control form-select text-center" required '
-            + 'onchange="onCustomUnitChange(' + idx + '); syncAutoItemName(' + idx + ');" '
+            + 'onchange="onCustomUnitChange(' + idx + ');" '
             + 'style="font-size:11.5px;font-weight:700;height:38px;border-radius:7px;background:#ffffff;border:1.5px solid #cbd5e1;">'
             + unitOptions + '</select>'
             + '</div>'
             + '<div id="unit-input-wrap-' + idx + '" style="display:none;align-items:center;gap:4px;">'
             + '<input type="text" id="item-unit-custom-input-' + idx + '" class="form-control text-center" placeholder="Satuan baru..." '
-            + 'oninput="syncAutoItemName(' + idx + ')" '
             + 'style="font-size:11.5px;font-weight:700;height:38px;border-radius:7px;" title="Satuan Baru">'
             + '<button type="button" class="btn btn-sm btn-light border" onclick="revertUnitToDropdown(' + idx + ')" title="Pilih dari Daftar Satuan" style="font-size:11px;height:38px;padding:0 8px;border-radius:7px;color:#64748b;"><i class="fas fa-list"></i></button>'
             + '</div>'
@@ -1389,7 +1333,6 @@ function addRow(type, opts) {
         sizeCellHtml = '<td class="col-size" style="vertical-align:top;padding-top:10px;">'
             + '<input type="text" name="items[' + idx + '][size]" id="item-size-' + idx + '" class="form-control" '
             + 'placeholder="mis. 10mm, 60x60..." value="' + escHtml(initialSize) + '" '
-            + 'oninput="syncAutoItemName(' + idx + ')" '
             + 'style="font-size:11.5px;height:38px;border-radius:7px;" title="Ukuran / Spesifikasi Barang">'
             + '</td>';
 
@@ -1403,14 +1346,13 @@ function addRow(type, opts) {
             + '<div id="unit-wrapper-' + idx + '">'
             + '<div id="unit-select-wrap-' + idx + '" style="display:flex;align-items:center;gap:4px;">'
             + '<select name="items[' + idx + '][custom_unit]" id="item-unit-' + idx + '" class="form-control form-select text-center" required '
-            + 'onchange="onCustomUnitChange(' + idx + '); syncAutoItemName(' + idx + ');" '
+            + 'onchange="onCustomUnitChange(' + idx + ');" '
             + 'style="font-size:11.5px;font-weight:700;height:38px;border-radius:7px;background:#ffffff;border:1.5px solid #cbd5e1;">'
             + unitOptionsHtml
             + '</select>'
             + '</div>'
             + '<div id="unit-input-wrap-' + idx + '" style="display:none;align-items:center;gap:4px;">'
             + '<input type="text" id="item-unit-custom-input-' + idx + '" class="form-control text-center" placeholder="Satuan baru..." '
-            + 'oninput="syncAutoItemName(' + idx + ')" '
             + 'style="font-size:11.5px;font-weight:700;height:38px;border-radius:7px;" title="Satuan Baru">'
             + '<button type="button" class="btn btn-sm btn-light border" onclick="revertUnitToDropdown(' + idx + ')" title="Pilih dari Daftar Satuan" style="font-size:11px;height:38px;padding:0 8px;border-radius:7px;color:#64748b;"><i class="fas fa-list"></i></button>'
             + '</div>'
@@ -1480,11 +1422,9 @@ function addRow(type, opts) {
             + '</td>';
 
         brandCellHtml = '<td class="col-brand" style="vertical-align:middle;">'
-            + '<span class="badge" id="brand-badge-' + idx + '" '
-            + 'style="background:#f8fafc;border:1px solid #e2e8f0;color:#475569;font-weight:600;padding:5px 9px;border-radius:6px;font-size:11.5px;display:inline-block;">'
-            + escHtml(displayBrand)
-            + '</span>'
-            + '<input type="hidden" name="items[' + idx + '][brand]" id="item-brand-' + idx + '" value="' + escHtml(displayBrand === '-' ? '' : displayBrand) + '">'
+            + '<input type="text" name="items[' + idx + '][brand]" id="item-brand-' + idx + '" class="form-control" '
+            + 'placeholder="Merek..." value="' + escHtml(displayBrand === '-' ? '' : displayBrand) + '" '
+            + 'autocomplete="off" style="font-size:11.5px;height:38px;border-radius:7px;" title="Merek Barang (bisa diedit; memperbarui data master)">'
             + '</td>';
 
         unitCellHtml = '<td class="col-unit" style="vertical-align:middle;text-align:center;">'
@@ -1866,63 +1806,64 @@ function onItemChange(sel, idx, isTool) {
         }
     }
 
-    // Render clean subtle meta line
-    const metaParts = [];
-    if (item.brand) metaParts.push('<span>Merek: <strong style="color:#475569;">' + escHtml(item.brand) + '</strong></span>');
-    if (item.size) metaParts.push('<span>Ukuran: <strong style="color:#475569;">' + escHtml(item.size) + '</strong></span>');
-    if (item.type && item.type !== 'tool' && item.type !== 'material') metaParts.push('<span>' + escHtml(item.type) + '</span>');
-
-    let metaHtml = '';
-    if (metaParts.length > 0) {
-        metaHtml = '<div style="font-size:11px;color:#64748b;margin-top:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">'
-            + metaParts.join('<span style="color:#cbd5e1;">•</span>')
-            + '</div>';
-    }
-
-    // Render tahapan
+    // Render tahapan: dropdown ringkas hanya jika >1 tahap; 1 tahap = auto-pilih silent.
     const plannedStages = (item.planned_stages || []).filter(function (stg) { return stg.status === 'planned'; });
-    if (plannedStages.length > 0) {
+    let metaHtml = '';
+    if (plannedStages.length > 1) {
         const stageInputEl = document.getElementById('stage-input-' + idx);
         const currentStageLower = stageInputEl ? stageInputEl.value.trim().toLowerCase() : '';
 
-        metaHtml += '<div style="margin-top:6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">'
-            + '<span style="font-size:11px;font-weight:600;color:#92400e;display:inline-flex;align-items:center;gap:3px;"><i class="fas fa-clock text-warning"></i> Pilih Tahap:</span>';
+        metaHtml = '<div style="margin-top:4px;display:flex;align-items:center;gap:5px;">'
+            + '<i class="fas fa-clock" style="font-size:10px;color:#d97706;flex-shrink:0;"></i>'
+            + '<select class="form-control" '
+            + 'style="font-size:11px;height:30px;border-radius:6px;border:1px solid #fde68a;background:#fffbeb;color:#92400e;font-weight:600;padding:2px 6px;flex:1;min-width:0;" '
+            + 'onchange="onStageSelectChange(' + idx + ', this.value)" '
+            + 'title="Pilih tahap pengiriman">'
+            + '<option value="-1">— Pilih Tahap —</option>';
 
         plannedStages.forEach(function (stg, sIdx) {
-            const stageDate = stg.date ? formatDmy(stg.date) : '-';
             const safeStage = escHtml(stg.stage || ('Tahap ' + (sIdx + 1)));
-            const isSelected = currentStageLower && (currentStageLower === safeStage.toLowerCase());
-            const isAutoFirst = (sIdx === 0 && !currentStageLower);
-            const activeClass = (isSelected || isAutoFirst) ? ' active' : '';
-
-            const supId = JSON.stringify(item.supplier_id || null);
-            const supName = JSON.stringify(item.supplier_name || null);
             const rawQty = stg.qty ? stg.qty : 0;
             const safeQty = isTool ? Math.max(1, Math.round(parseFloat(rawQty) || 1)) : rawQty;
-            const whId = JSON.stringify(stg.warehouse_id || item.warehouse_id || null);
-            const whName = JSON.stringify(stg.warehouse_name || item.warehouse_name || null);
+            const abbr = item.abbr || '';
+            const stageDate = stg.date ? formatDmy(stg.date) : '';
+            const isSelected = currentStageLower && (currentStageLower === safeStage.toLowerCase());
+            const isAutoFirst = (!currentStageLower && sIdx === 0);
 
-            metaHtml += '<button type="button" class="btn-stage-pill' + activeClass + '" '
-                + 'id="stage-pill-' + idx + '-' + sIdx + '" '
-                + 'onclick="selectStageForItem(' + idx + ',\'' + safeStage + '\',' + safeQty + ',\'' + (stg.date || '') + '\',' + sIdx + ',' + supId + ',' + supName + ',' + whId + ',' + whName + ')" '
-                + 'style="font-size:11px;padding:2px 8px;border-radius:5px;" '
-                + 'title="Pilih: ' + safeStage + ' - ' + safeQty + ' ' + item.abbr + ' (' + stageDate + ')">'
-                + safeStage + ' (' + safeQty + ' ' + item.abbr + ')'
-                + '</button>';
-
-            if (isSelected || isAutoFirst) {
-                (function (s, sI, sQty, sWhId, sWhName) {
-                    setTimeout(function () {
-                        selectStageForItem(idx, s.stage || ('T' + (sI + 1)), sQty, s.date || '', sI, item.supplier_id, item.supplier_name, sWhId, sWhName);
-                    }, 0);
-                })(stg, sIdx, safeQty, (stg.warehouse_id || item.warehouse_id || null), (stg.warehouse_name || item.warehouse_name || null));
-            }
+            metaHtml += '<option value="' + sIdx + '"' + (isSelected || isAutoFirst ? ' selected' : '') + '>'
+                + safeStage + ' — ' + safeQty + ' ' + escHtml(abbr) + (stageDate ? ' (' + stageDate + ')' : '')
+                + '</option>';
         });
 
-        metaHtml += '</div>';
+        metaHtml += '</select></div>';
     }
 
     if (metaContainer) metaContainer.innerHTML = metaHtml;
+
+    // Auto-apply tahap terpilih (silent) — 1 tahap maupun multi
+    if (plannedStages.length > 0) {
+        let targetIdx = 0;
+        const stageInputEl2 = document.getElementById('stage-input-' + idx);
+        const currentStageLower2 = stageInputEl2 ? stageInputEl2.value.trim().toLowerCase() : '';
+        if (currentStageLower2) {
+            const found = plannedStages.findIndex(function (stg, i) {
+                const name = stg.stage || ('Tahap ' + (i + 1));
+                return name.trim().toLowerCase() === currentStageLower2;
+            });
+            if (found >= 0) targetIdx = found;
+        }
+        const stg = plannedStages[targetIdx];
+        const rawQty = stg.qty ? stg.qty : 0;
+        const safeQty = isTool ? Math.max(1, Math.round(parseFloat(rawQty) || 1)) : rawQty;
+        const supId = item.supplier_id || null;
+        const supName = item.supplier_name || null;
+        const whId = stg.warehouse_id || item.warehouse_id || null;
+        const whName = stg.warehouse_name || item.warehouse_name || null;
+        setTimeout(function () {
+            selectStageForItem(idx, stg.stage || ('Tahap ' + (targetIdx + 1)), safeQty, stg.date || '', targetIdx, supId, supName, whId, whName);
+        }, 0);
+    }
+
     recalcRow(idx);
     checkAndUpdateWarehouseLock();
 }
@@ -1977,6 +1918,33 @@ function selectStageForItem(idx, stageName, qty, date, sIdx, supplierId, supplie
     if (activePill) activePill.classList.add('active');
 
     recalcRow(idx);
+}
+
+// ============================================================
+// STAGE SELECT (dropdown) - handler perubahan tahap
+// ============================================================
+function onStageSelectChange(idx, index) {
+    const row = document.getElementById('row-' + idx);
+    if (!row) return;
+    const isTool = (row.getAttribute('data-type') === 'tool');
+    const sel = row.querySelector('.item-select');
+    const itemsList = isTool ? grTools : grMaterials;
+    const item = (sel && sel.value) ? itemsList.find(function (i) { return i.id == sel.value; }) : null;
+    if (!item) return;
+
+    const plannedStages = (item.planned_stages || []).filter(function (stg) { return stg.status === 'planned'; });
+    const i = parseInt(index, 10);
+    if (isNaN(i) || i < 0 || i >= plannedStages.length) return;
+
+    const stg = plannedStages[i];
+    const rawQty = stg.qty ? stg.qty : 0;
+    const safeQty = isTool ? Math.max(1, Math.round(parseFloat(rawQty) || 1)) : rawQty;
+    const supId = item.supplier_id || null;
+    const supName = item.supplier_name || null;
+    const whId = stg.warehouse_id || item.warehouse_id || null;
+    const whName = stg.warehouse_name || item.warehouse_name || null;
+
+    selectStageForItem(idx, stg.stage || ('Tahap ' + (i + 1)), safeQty, stg.date || '', i, supId, supName, whId, whName);
 }
 
 // ============================================================

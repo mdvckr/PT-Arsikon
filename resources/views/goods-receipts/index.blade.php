@@ -66,6 +66,10 @@
             white-space: nowrap !important;
         }
 
+        .date-group-content {
+            padding: 0 !important;
+        }
+
         @media (max-width: 640px) {
             .page-header-flex {
                 flex-direction: column;
@@ -154,97 +158,188 @@
         </div>
     </div>
 
-    {{-- Main Table Card --}}
-    <div class="card" style="border:1px solid #e2e8f0;border-radius:10px;background:#ffffff;box-shadow:0 2px 6px -1px rgba(0,0,0,0.03);overflow:hidden;">
-        <div class="table-wrap">
-            <table class="data-table receipt-table">
-                <thead>
-                    <tr>
-                        <th style="width:160px;">No. Tanda Terima</th>
-                        <th>Supplier</th>
-                        <th>Gudang Penerima</th>
-                        <th style="width:110px;">Tgl. Terima</th>
-                        <th>Invoice / Surat Jalan</th>
-                        <th style="width:130px;text-align:center;">Status</th>
-                        <th style="width:50px;text-align:center;">Aksi</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse($receipts as $r)
-                    <tr>
-                        <td class="nowrap">
-                            <a href="{{ route('goods-receipts.show', $r) }}" style="color:#2563eb;font-weight:700;font-size:12.5px;text-decoration:none;display:inline-flex;align-items:center;gap:5px;">
-                                <x-lucide-receipt class="text-primary" style="font-size:11px;" />
-                                {{ $r->receipt_number }}
-                            </a>
-                        </td>
-                        <td>
-                            <div class="fw-600" style="font-size:12px;color:#0f172a;display:flex;align-items:center;gap:5px;">
-                                <x-lucide-building-2 class="text-muted" style="font-size:10px;" />
-                                {{ $r->supplier?->name ?? '—' }}
-                            </div>
-                        </td>
-                        <td>
-                            <div style="display:flex;align-items:center;gap:6px;">
-                                <span style="font-size:12px;font-weight:500;color:#334155;">{{ $r->warehouse?->name ?? '—' }}</span>
-                                @if($r->warehouse?->is_central)
-                                    <span class="badge" style="background:#eff6ff;color:#2563eb;border:1px solid #bfdbfe;font-size:9.5px;padding:1px 5px;border-radius:4px;font-weight:700;">Pusat</span>
-                                @else
-                                    <span class="badge" style="background:#fff7ed;color:#c2410c;border:1px solid #fed7aa;font-size:9.5px;padding:1px 5px;border-radius:4px;font-weight:700;">Proyek</span>
-                                @endif
-                            </div>
-                        </td>
-                        <td class="nowrap text-muted" style="font-size:12px;">
-                            <x-lucide-calendar class="text-muted me-1" style="font-size:10.5px;" />
-                            {{ $r->receipt_date ? \Carbon\Carbon::parse($r->receipt_date)->format('d/m/Y') : '—' }}
-                        </td>
-                        <td>
-                            @if($r->invoice_number)
-                                <code style="font-size:11px;background:#f1f5f9;color:#334155;padding:2px 6px;border-radius:4px;border:1px solid #e2e8f0;">
-                                    {{ $r->invoice_number }}
-                                </code>
-                            @else
-                                <span class="text-muted" style="font-size:11.5px;">—</span>
-                            @endif
-                        </td>
-                        <td style="text-align:center;" class="nowrap">
-                            @if($r->status === 'confirmed')
-                                <span class="badge" style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;font-size:10.5px;padding:2px 8px;border-radius:12px;font-weight:600;">
-                                    <x-lucide-circle-check class="me-1" /> Dikonfirmasi
-                                </span>
-                            @else
-                                <span class="badge" style="background:#fffbeb;color:#b45309;border:1px solid #fde68a;font-size:10.5px;padding:2px 8px;border-radius:12px;font-weight:600;">
-                                    <x-lucide-clock class="me-1" /> Draft
-                                </span>
-                            @endif
-                        </td>
-                        <td style="text-align:center;">
-                            <a href="{{ route('goods-receipts.show', $r) }}"
-                                class="btn btn-sm btn-light border" title="Lihat Rincian Penerimaan"
-                                style="width:28px;height:28px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:5px;font-size:11px;color:#475569;">
-                                <x-lucide-eye />
-                            </a>
-                        </td>
-                    </tr>
-                    @empty
-                    <tr>
-                        <td colspan="7">
-                            <div class="empty-state" style="padding:36px 16px;text-align:center;">
-                                <x-lucide-package-check style="font-size:32px;color:#cbd5e1;margin-bottom:8px;" />
-                                <h3 style="font-size:14px;color:#475569;margin-bottom:3px;">Belum Ada Data Penerimaan Barang</h3>
-                                <p style="font-size:12px;color:#94a3b8;margin:0;">Catat penerimaan barang baru dari supplier dengan klik tombol di atas.</p>
-                            </div>
-                        </td>
-                    </tr>
-                    @endforelse
-                </tbody>
-            </table>
+    {{-- Grouped by Week View --}}
+    @if(isset($groupedReceipts) && $groupedReceipts->isNotEmpty())
+        <div class="flex justify-end mb-3 gap-2">
+            <button type="button" class="btn btn-sm btn-light" onclick="toggleAllGroups(true)">
+                <x-lucide-maximize-2 class="me-1" /> Buka Semua
+            </button>
+            <button type="button" class="btn btn-sm btn-light" onclick="toggleAllGroups(false)">
+                <x-lucide-minimize-2 class="me-1" /> Lipat Semua
+            </button>
         </div>
 
-        @if($receipts->hasPages())
-        <div style="padding:10px 16px;border-top:1px solid #f1f5f9;background:#fafafa;">
-            {{ $receipts->links() }}
+        <div class="space-y-4">
+            @foreach($groupedReceipts as $weekKey => $group)
+                @php
+                    $isNoDate = $weekKey === 'Tanpa Tanggal';
+                    $startDate = !$isNoDate ? \Carbon\Carbon::parse($weekKey) : null;
+                    $endDate = $startDate ? $startDate->copy()->endOfWeek(\Carbon\Carbon::SUNDAY) : null;
+                    $weekNumber = $startDate ? $startDate->weekOfMonth : null;
+                    $isThisWeek = $startDate ? $startDate->isCurrentWeek() : false;
+
+                    if ($isNoDate) {
+                        $weekLabel = 'Tanpa Tanggal';
+                    } else {
+                        $weekLabel = 'Minggu ke-' . $weekNumber . ' (' . $startDate->translatedFormat('d M Y') . ' — ' . $endDate->translatedFormat('d M Y') . ')';
+                    }
+
+                    $groupId = 'gr-week-' . md5($weekKey);
+                    $groupDraftCount = $group->where('status', 'draft')->count();
+                    $groupConfirmedCount = $group->where('status', 'confirmed')->count();
+                    $headerBg = $isThisWeek ? '#eff6ff' : '#f8fafc';
+                    $borderColor = $isThisWeek ? '#bfdbfe' : '#e2e8f0';
+                @endphp
+
+                <div class="card overflow-hidden" style="border:1px solid {{ $borderColor }};box-shadow:0 1px 3px rgba(0,0,0,0.04);">
+                    <div class="card-header flex flex-wrap justify-between items-center cursor-pointer select-none"
+                         style="background: {{ $headerBg }}; padding: 12px 18px; border-bottom: 1px solid #e2e8f0;"
+                         onclick="toggleDateGroup('{{ $groupId }}')">
+                        <div class="flex items-center gap-3">
+                            <span class="text-primary font-bold" style="font-size:14px;">
+                                <x-lucide-calendar-days class="me-2 text-primary" />{{ $weekLabel }}
+                            </span>
+                            @if($isThisWeek)
+                                <span class="badge badge-primary" style="font-size:11px;">Minggu Ini</span>
+                            @endif
+                        </div>
+
+                        <div class="flex items-center gap-4 text-xs">
+                            <div>
+                                <span class="text-muted">Total:</span>
+                                <strong class="font-semibold ms-1" style="font-size:12.5px;">{{ $group->count() }} GR</strong>
+                            </div>
+                            <div>
+                                <span class="text-muted">Draft:</span>
+                                <strong class="ms-1" style="font-size:12.5px;color:#b45309;">{{ $groupDraftCount }}</strong>
+                            </div>
+                            <div>
+                                <span class="text-muted">Dikonfirmasi:</span>
+                                <strong class="ms-1" style="font-size:12.5px;color:#047857;">{{ $groupConfirmedCount }}</strong>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-icon text-muted" style="width:28px;height:28px;">
+                                <x-lucide-chevron-up class="transition-transform duration-200" id="icon-{{ $groupId }}" />
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="{{ $groupId }}" class="table-wrap date-group-content">
+                        <table class="data-table receipt-table">
+                            <thead>
+                                <tr>
+                                    <th style="width:160px;">No. Tanda Terima</th>
+                                    <th>Supplier</th>
+                                    <th>Gudang Penerima</th>
+                                    <th style="width:110px;">Tgl. Terima</th>
+                                    <th>Invoice / Surat Jalan</th>
+                                    <th style="width:130px;text-align:center;">Status</th>
+                                    <th style="width:50px;text-align:center;">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($group as $r)
+                                <tr>
+                                    <td class="nowrap">
+                                        <a href="{{ route('goods-receipts.show', $r) }}" style="color:#2563eb;font-weight:700;font-size:12.5px;text-decoration:none;display:inline-flex;align-items:center;gap:5px;">
+                                            <x-lucide-receipt class="text-primary" style="font-size:11px;" />
+                                            {{ $r->receipt_number }}
+                                        </a>
+                                    </td>
+                                    <td>
+                                        <div class="fw-600" style="font-size:12px;color:#0f172a;display:flex;align-items:center;gap:5px;">
+                                            <x-lucide-building-2 class="text-muted" style="font-size:10px;" />
+                                            {{ $r->supplier?->name ?? '—' }}
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div style="display:flex;align-items:center;gap:6px;">
+                                            <span style="font-size:12px;font-weight:500;color:#334155;">{{ $r->warehouse?->name ?? '—' }}</span>
+                                            @if($r->warehouse?->is_central)
+                                                <span class="badge" style="background:#eff6ff;color:#2563eb;border:1px solid #bfdbfe;font-size:9.5px;padding:1px 5px;border-radius:4px;font-weight:700;">Pusat</span>
+                                            @else
+                                                <span class="badge" style="background:#fff7ed;color:#c2410c;border:1px solid #fed7aa;font-size:9.5px;padding:1px 5px;border-radius:4px;font-weight:700;">Proyek</span>
+                                            @endif
+                                        </div>
+                                    </td>
+                                    <td class="nowrap text-muted" style="font-size:12px;">
+                                        <x-lucide-calendar class="text-muted me-1" style="font-size:10.5px;" />
+                                        {{ $r->receipt_date ? \Carbon\Carbon::parse($r->receipt_date)->format('d/m/Y') : '—' }}
+                                    </td>
+                                    <td>
+                                        @if($r->invoice_number)
+                                            <code style="font-size:11px;background:#f1f5f9;color:#334155;padding:2px 6px;border-radius:4px;border:1px solid #e2e8f0;">
+                                                {{ $r->invoice_number }}
+                                            </code>
+                                        @else
+                                            <span class="text-muted" style="font-size:11.5px;">—</span>
+                                        @endif
+                                    </td>
+                                    <td style="text-align:center;" class="nowrap">
+                                        @if($r->status === 'confirmed')
+                                            <span class="badge" style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;font-size:10.5px;padding:2px 8px;border-radius:12px;font-weight:600;">
+                                                <x-lucide-circle-check class="me-1" /> Dikonfirmasi
+                                            </span>
+                                        @else
+                                            <span class="badge" style="background:#fffbeb;color:#b45309;border:1px solid #fde68a;font-size:10.5px;padding:2px 8px;border-radius:12px;font-weight:600;">
+                                                <x-lucide-clock class="me-1" /> Draft
+                                            </span>
+                                        @endif
+                                    </td>
+                                    <td style="text-align:center;">
+                                        <a href="{{ route('goods-receipts.show', $r) }}"
+                                            class="btn btn-sm btn-light border" title="Lihat Rincian Penerimaan"
+                                            style="width:28px;height:28px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:5px;font-size:11px;color:#475569;">
+                                            <x-lucide-eye />
+                                        </a>
+                                    </td>
+                                </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            @endforeach
         </div>
-        @endif
+    @else
+        <div class="card" style="border:1px solid #e2e8f0;border-radius:10px;background:#ffffff;box-shadow:0 2px 6px -1px rgba(0,0,0,0.03);overflow:hidden;">
+            <div class="empty-state" style="padding:36px 16px;text-align:center;">
+                <x-lucide-package-check style="font-size:32px;color:#cbd5e1;margin-bottom:8px;" />
+                <h3 style="font-size:14px;color:#475569;margin-bottom:3px;">Belum Ada Data Penerimaan Barang</h3>
+                <p style="font-size:12px;color:#94a3b8;margin:0;">Catat penerimaan barang baru dari supplier dengan klik tombol di atas.</p>
+            </div>
+        </div>
+    @endif
+
+    @if($receipts->hasPages())
+    <div style="padding:10px 16px;border-top:1px solid #f1f5f9;background:#fafafa;">
+        {{ $receipts->links() }}
     </div>
+    @endif
+
+    @push('scripts')
+    <script>
+        function toggleDateGroup(groupId) {
+            const el = document.getElementById(groupId);
+            const icon = document.getElementById('icon-' + groupId);
+            if (!el) return;
+
+            if (el.style.display === 'none') {
+                el.style.display = 'block';
+                if (icon) icon.style.transform = 'rotate(0deg)';
+            } else {
+                el.style.display = 'none';
+                if (icon) icon.style.transform = 'rotate(180deg)';
+            }
+        }
+
+        function toggleAllGroups(show) {
+            document.querySelectorAll('.date-group-content').forEach(function(content) {
+                content.style.display = show ? 'block' : 'none';
+            });
+            document.querySelectorAll('[id^="icon-gr-week-"]').forEach(function(icon) {
+                icon.style.transform = show ? 'rotate(0deg)' : 'rotate(180deg)';
+            });
+        }
+    </script>
+    @endpush
 </x-app-layout>

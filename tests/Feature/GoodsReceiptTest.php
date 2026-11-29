@@ -155,7 +155,7 @@ class GoodsReceiptTest extends TestCase
 
     public function test_can_receive_po_partial_at_project_warehouse(): void
     {
-        $adminProyek = User::where('email', 'admin.proyek1@arsikon.co.id')->firstOrFail();
+        $adminProyek = User::where('email', 'logistik.proyek@arsikon.co.id')->firstOrFail();
 
         // 1. Create a PO for 100 bags
         $po = \App\Models\PurchaseOrder::create([
@@ -215,7 +215,7 @@ class GoodsReceiptTest extends TestCase
 
     public function test_custom_item_auto_registration_on_goods_receipt(): void
     {
-        $adminProyek = User::where('email', 'admin.proyek1@arsikon.co.id')->firstOrFail();
+        $adminProyek = User::where('email', 'logistik.proyek@arsikon.co.id')->firstOrFail();
 
         // 1. Create PO with custom/manual item
         $po = \App\Models\PurchaseOrder::create([
@@ -276,7 +276,7 @@ class GoodsReceiptTest extends TestCase
 
     public function test_unauthorized_user_cannot_confirm_goods_receipt_for_another_warehouse(): void
     {
-        $adminProyek1 = User::where('email', 'admin.proyek1@arsikon.co.id')->firstOrFail();
+        $adminProyek1 = User::where('email', 'logistik.proyek@arsikon.co.id')->firstOrFail();
         $projectWarehouseB = Warehouse::where('code', 'W-PRJ-002')->firstOrFail();
 
         // Goods receipt for Project Warehouse B
@@ -305,7 +305,7 @@ class GoodsReceiptTest extends TestCase
 
     public function test_get_po_items_and_mr_items_endpoint_and_goods_receipt_submission(): void
     {
-        $adminProyek = User::where('email', 'admin.proyek1@arsikon.co.id')->firstOrFail();
+        $adminProyek = User::where('email', 'logistik.proyek@arsikon.co.id')->firstOrFail();
 
         // 1. Create MR with custom item
         $mr = \App\Models\MaterialRequest::create([

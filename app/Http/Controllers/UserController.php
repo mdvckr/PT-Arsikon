@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Project;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\SecurityLogger;
@@ -16,23 +17,83 @@ class UserController extends Controller
     {
         $this->authorize('view users');
 
-        $query = User::with(['roles', 'warehouses']);
+        $projects = Project::where('status', 'active')
+            ->orderBy('name')
+            ->get(['id', 'code', 'name', 'location']);
 
-        if ($request->search) {
+        $reservedKeys = ['all', 'multi-gudang', 'gudang-pusat'];
+        $rawProjectFilter = $request->query('project', 'all');
+        $projectFilter = is_string($rawProjectFilter) ? trim($rawProjectFilter) : 'all';
+
+        $projectScopes = [
+            'all'          => null,
+            'multi-gudang' => fn ($q) => $q->whereHas('warehouses', null, '>=', 2),
+            'gudang-pusat' => fn ($q) => $q->whereHas('warehouses', function ($w) {
+                $w->where('warehouses.is_central', true)
+                  ->orWhereIn('warehouses.type', ['central', 'main', 'pusat']);
+            }),
+        ];
+
+        $tabs = [
+            ['key' => 'all', 'label' => 'Semua Pengguna'],
+            ['key' => 'multi-gudang', 'label' => 'Multi-Gudang'],
+            ['key' => 'gudang-pusat', 'label' => 'Gudang Pusat'],
+        ];
+
+        $projectCodes = [];
+        foreach ($projects as $project) {
+            if (in_array($project->code, $reservedKeys, true) || in_array($project->code, $projectCodes, true)) {
+                continue;
+            }
+            $projectCodes[] = $project->code;
+            $projectScopes[$project->code] = fn ($q) => $q->whereHas(
+                'warehouses.project',
+                fn ($w) => $w->where('projects.code', $project->code)
+            );
+            $tabs[] = ['key' => $project->code, 'label' => $project->name];
+        }
+
+        if (!in_array($projectFilter, $reservedKeys, true) && !in_array($projectFilter, $projectCodes, true)) {
+            $projectFilter = 'all';
+        }
+
+        $tabCounts = [];
+        foreach ($tabs as $tab) {
+            $countQuery = User::query();
+            if ($projectScopes[$tab['key']] !== null) {
+                $projectScopes[$tab['key']]($countQuery);
+            }
+            $tabCounts[$tab['key']] = $countQuery->count();
+        }
+
+        $query = User::with(['roles', 'warehouses.project']);
+
+        if ($projectFilter !== 'all' && $projectScopes[$projectFilter] !== null) {
+            $projectScopes[$projectFilter]($query);
+        }
+
+        if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {
                 $q->where('name', 'like', "%{$request->search}%")
                   ->orWhere('email', 'like', "%{$request->search}%");
             });
         }
 
-        if ($request->role) {
+        if ($request->filled('role')) {
             $query->role($request->role);
         }
 
         $users = $query->latest()->paginate(15)->withQueryString();
         $roles = $this->getOrderedRoles();
 
-        return view('users.index', compact('users', 'roles'));
+        return view('users.index', compact(
+            'users',
+            'roles',
+            'projects',
+            'tabs',
+            'tabCounts',
+            'projectFilter'
+        ));
     }
 
     public function create()

@@ -164,8 +164,26 @@
             text-transform: uppercase;
         }
 
+        /* ── Read-only chip: gudang otomatis sesuai akun / tahapan ── */
+        .warehouse-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 10.5px;
+            font-weight: 700;
+            color: #0369a1;
+            background: #f0f9ff;
+            border: 1px solid #bae6fd;
+            padding: 3px 9px;
+            border-radius: 6px;
+            white-space: nowrap;
+        }
+
+        .warehouse-chip svg { width: 12px; height: 12px; flex-shrink: 0; }
+        .warehouse-chip .warehouse-chip-label { font-weight: 600; color: #64748b; }
+
         .erp-card-body {
-            padding: 20px;
+            padding: 18px 20px;
             background: #ffffff;
         }
 
@@ -173,19 +191,19 @@
         .form-row-3col {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
-            gap: 16px;
+            gap: 14px;
         }
 
         .form-row-grid2 {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 20px;
+            gap: 18px;
         }
 
         .form-row-2col {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 14px;
+            gap: 12px;
         }
 
         .form-subcol {
@@ -246,7 +264,7 @@
         .erp-section-divider {
             position: relative;
             text-align: left;
-            margin: 18px 0 16px 0;
+            margin: 14px 0 12px 0;
             display: flex;
             align-items: center;
         }
@@ -258,7 +276,7 @@
             right: 0;
             top: 50%;
             height: 1px;
-            background: #f1f5f9;
+            background: #e2e8f0;
             z-index: 1;
         }
 
@@ -266,10 +284,10 @@
             position: relative;
             z-index: 2;
             background: #ffffff;
-            padding-right: 12px;
-            font-size: 10.5px;
+            padding-right: 10px;
+            font-size: 10px;
             font-weight: 700;
-            letter-spacing: 0.6px;
+            letter-spacing: 0.5px;
             text-transform: uppercase;
             color: #94a3b8;
         }
@@ -355,8 +373,8 @@
             padding-bottom: 10px !important;
             padding-right: 14px !important;
             padding-left: 42px !important;
-            min-height: 82px !important;
-            font-size: 13px !important;
+            min-height: 68px !important;
+            font-size: 12.5px !important;
             color: var(--arsikon-slate-dark) !important;
             background-color: #ffffff !important;
             border: 1px solid #cbd5e1 !important;
@@ -392,14 +410,14 @@
         .erp-file-dropzone {
             display: flex;
             align-items: center;
-            gap: 12px;
-            padding: 8px 14px;
+            gap: 10px;
+            padding: 7px 12px;
             border: 1.5px dashed #cbd5e1;
             border-radius: 8px;
             background: #f8fafc;
             transition: all 0.18s ease;
             cursor: pointer;
-            min-height: 52px;
+            min-height: 46px;
             box-sizing: border-box;
         }
 
@@ -409,9 +427,9 @@
         }
 
         .erp-file-icon-box {
-            width: 32px;
-            height: 32px;
-            border-radius: 7px;
+            width: 28px;
+            height: 28px;
+            border-radius: 6px;
             background: #ffffff;
             border: 1px solid #e2e8f0;
             display: flex;
@@ -434,7 +452,7 @@
         }
 
         .erp-file-primary-text {
-            font-size: 12.5px;
+            font-size: 12px;
             font-weight: 600;
             color: #1e293b;
             white-space: nowrap;
@@ -443,7 +461,7 @@
         }
 
         .erp-file-secondary-text {
-            font-size: 11px;
+            font-size: 10.5px;
             color: #64748b;
         }
 
@@ -1146,17 +1164,25 @@
                         </div>
                         <div>
                             <h3 class="erp-card-title">Informasi Dokumen &amp; Surat Jalan</h3>
-                            <p class="erp-card-desc">Lengkapi parameter verifikasi dokumen: gudang tujuan, pemasok, tanggal &amp; surat jalan</p>
+                            <p class="erp-card-desc">Lengkapi parameter verifikasi dokumen: pemasok, tanggal &amp; surat jalan</p>
                         </div>
                     </div>
-                    <div>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                        @php
+                            $activeWarehouse = $warehouses->firstWhere('id', session('active_warehouse_id')) ?? $warehouses->first();
+                        @endphp
+                        <span class="warehouse-chip" title="Gudang tujuan otomatis sesuai akun Anda dan tahapan barang; tidak perlu dipilih manual">
+                            <x-lucide-warehouse />
+                            <span class="warehouse-chip-label">Gudang:</span>
+                            <strong id="warehouseActiveChip">{{ $activeWarehouse?->name ?? 'Gudang Aktif' }}</strong>
+                        </span>
                         <span class="erp-status-pill">Draft Penerimaan</span>
                     </div>
                 </div>
 
                 <div class="erp-card-body">
-                    {{-- Row 1: 3 Balanced Columns (Waktu, Gudang, Petugas) --}}
-                    <div class="form-row-3col">
+                    {{-- Row 1: 2 Balanced Columns (Waktu, Petugas) — Gudang otomatis dari akun, tidak diinput manual --}}
+                    <div class="form-row-grid2">
                         {{-- Tanggal Terima --}}
                         <div class="form-field">
                             <label class="erp-label" for="receiptDateInput">
@@ -1168,33 +1194,6 @@
                                     value="{{ old('received_at', date('Y-m-d')) }}"
                                     class="form-control" required onchange="onDateChanged()">
                             </div>
-                        </div>
-
-                        {{-- Gudang Tujuan --}}
-                        <div class="form-field">
-                            <div class="label-with-badge">
-                                <label class="erp-label mb-0" for="warehouseSelect">
-                                    Gudang Tujuan <span class="required-star">*</span>
-                                </label>
-                                <span id="warehouseLockBadge" class="lock-pill" style="display:none;">
-                                    <x-lucide-lock style="width:10px;height:10px;" /> Terkunci Sesuai Tahapan
-                                </span>
-                            </div>
-                            <div class="input-icon-wrap">
-                                <x-lucide-warehouse class="input-icon" id="warehouseInputIcon" />
-                                <select name="warehouse_id" id="warehouseSelect" class="form-control @error('warehouse_id') is-invalid @enderror" required onchange="onUserWarehouseChange(this)">
-                                    @if($warehouses->count() > 1)
-                                        <option value="">— Pilih Gudang —</option>
-                                    @endif
-                                    @foreach($warehouses as $wh)
-                                    <option value="{{ $wh->id }}" {{ ($warehouses->count() === 1 || old('warehouse_id') == $wh->id || (empty(old('warehouse_id')) && (session('active_warehouse_id') == $wh->id || $loop->first))) ? 'selected' : '' }}>
-                                        {{ $wh->name }} {{ $wh->is_central ? '(Pusat)' : '(Proyek)' }}
-                                    </option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            <div id="warehouseAutoHint" style="font-size:11px;margin-top:4px;display:none;"></div>
-                            @error('warehouse_id')<div class="invalid-feedback d-block" style="font-size:11px;">{{ $message }}</div>@enderror
                         </div>
 
                         {{-- Nama Penerima Barang --}}
@@ -1213,17 +1212,32 @@
                         </div>
                     </div>
 
+                    {{-- warehouse_id dikirim otomatis; hidden agar JS auto-lock & PO tetap dapat membaca/menyetel `.options`. --}}
+                    <div style="display:none;" aria-hidden="true">
+                        <select name="warehouse_id" id="warehouseSelect" class="form-control @error('warehouse_id') is-invalid @enderror">
+                            @if($warehouses->count() > 1)
+                                <option value="">— Pilih Gudang —</option>
+                            @endif
+                            @foreach($warehouses as $wh)
+                            <option value="{{ $wh->id }}" {{ ($warehouses->count() === 1 || old('warehouse_id') == $wh->id || (empty(old('warehouse_id')) && (session('active_warehouse_id') == $wh->id || $loop->first))) ? 'selected' : '' }}>
+                                {{ $wh->name }} {{ $wh->is_central ? '(Pusat)' : '(Proyek)' }}
+                            </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    @error('warehouse_id')<div class="invalid-feedback d-block" style="font-size:11px;margin-top:6px;">{{ $message }}</div>@enderror
+
                     {{-- Elegant Horizontal Divider with Section Label --}}
                     <div class="erp-section-divider">
                         <span class="divider-text">Dokumen Pengiriman &amp; Pemasok</span>
                     </div>
 
-                    {{-- Row 2: 2 Balanced Sub-Columns (PO & Vendor vs. Foto & Catatan) --}}
-                    <div class="form-row-grid2">
-                        {{-- Left Sub-Column: Hubungkan PO, Supplier, No Surat Jalan --}}
+                    {{-- Row 1: Daftar Pengiriman & Pemasok --}}
+                    <div class="form-row-single">
+                        {{-- Kiri: Hubungkan PO, Supplier, No Surat Jalan --}}
                         <div class="form-subcol">
                             {{-- Hubungkan PO Lapangan & Kiriman Vendor --}}
-                            <div class="form-field mb-3">
+                            <div class="form-field mb-2">
                                 <div class="label-with-badge">
                                     <label class="erp-label mb-0" for="vendorDeliverySelect">
                                         Hubungkan PO Lapangan &amp; Kiriman Vendor
@@ -1253,7 +1267,7 @@
                                         @endforeach
                                     </select>
                                 </div>
-                                <div id="vendorDeliveryBanner" class="mt-2" style="display:none;padding:8px 12px;background:#f0fdf4;border-radius:8px;border:1px solid #bbf7d0;font-size:11.5px;color:#166534;line-height:1.5;">
+                                <div id="vendorDeliveryBanner" class="mt-1" style="display:none;padding:7px 10px;background:#f0fdf4;border-radius:7px;border:1px solid #bbf7d0;font-size:11px;color:#166534;line-height:1.45;">
                                     <div style="display:flex;align-items:flex-start;gap:6px;">
                                         <x-lucide-circle-check style="width:14px;height:14px;color:#16a34a;flex-shrink:0;margin-top:2px;" />
                                         <span id="vendorDeliveryBannerText"></span>
@@ -1294,7 +1308,7 @@
                                         <option value="{{ $sup->name }}" data-id="{{ $sup->id }}">{{ $sup->name }}</option>
                                         @endforeach
                                     </datalist>
-                                    <div id="supplierHint" style="font-size:10.5px;margin-top:4px;color:#64748b;">
+                                    <div id="supplierHint" style="font-size:10.5px;margin-top:3px;color:#94a3b8;line-height:1.3;">
                                         Terisi otomatis dari PO atau ketik vendor manual
                                     </div>
                                     @error('supplier_id')<div class="invalid-feedback d-block" style="font-size:11px;">{{ $message }}</div>@enderror
@@ -1310,42 +1324,20 @@
                                         <input type="text" name="invoice_number" value="{{ old('invoice_number') }}"
                                             class="form-control" placeholder="Contoh: SJ-2026/09/001">
                                     </div>
-                                    <div style="font-size:10.5px;margin-top:4px;color:#64748b;">
+                                    <div style="font-size:10.5px;margin-top:3px;color:#94a3b8;line-height:1.3;">
                                         Nomor nota fisik dari supir / vendor
                                     </div>
                                 </div>
                             </div>
                         </div>
 
-                        {{-- Right Sub-Column: Bukti Fisik & Catatan --}}
-                        <div class="form-subcol">
-                            {{-- Foto / Scan Surat Jalan Vendor --}}
-                            <div class="form-field mb-3">
-                                <label class="erp-label">
-                                    Foto / Scan Surat Jalan Vendor (Bukti Fisik)
-                                </label>
-                                <div class="erp-file-box">
-                                    <input type="file" name="attachment" id="receiptAttachmentInput" accept="image/*,application/pdf" class="erp-file-input" onchange="onFileAttachmentChange(this)">
-                                    <div class="erp-file-dropzone" id="fileDropzoneBox">
-                                        <div class="erp-file-icon-box">
-                                            <x-lucide-upload-cloud style="width:16px;height:16px;" />
-                                        </div>
-                                        <div class="erp-file-texts">
-                                            <span class="erp-file-primary-text" id="erpFileTitle">Pilih Foto / Scan Surat Jalan</span>
-                                            <span class="erp-file-secondary-text" id="erpFileSubtitle">JPG, PNG, atau PDF (Maks. 10MB)</span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {{-- Catatan Penerimaan --}}
-                            <div class="form-field">
-                                <label class="erp-label">Catatan Penerimaan</label>
-                                <div class="textarea-icon-wrap">
-                                    <x-lucide-sticky-note class="textarea-icon" />
-                                    <textarea name="notes" class="form-control" rows="2"
-                                        placeholder="Keterangan pengiriman, supir, plat nomor armada...">{{ old('notes') }}</textarea>
-                                </div>
+                        {{-- Catatan Penerimaan (pindah ke kolom kiri) --}}
+                        <div class="form-field">
+                            <label class="erp-label">Catatan Penerimaan</label>
+                            <div class="textarea-icon-wrap">
+                                <x-lucide-sticky-note class="textarea-icon" />
+                                <textarea name="notes" class="form-control" rows="2"
+                                    placeholder="Keterangan pengiriman, supir, plat nomor armada...">{{ old('notes') }}</textarea>
                             </div>
                         </div>
                     </div>
@@ -1394,7 +1386,7 @@
                                 <th style="width:130px;">Kelompok <span class="text-danger">*</span></th>
                                 <th style="min-width:210px;">Nama Barang <span class="text-danger">*</span></th>
                                 <th style="width:130px;">Ukuran / Spesifikasi</th>
-                                <th style="width:125px;">Merek</th>
+                                 <th style="width:150px;">Merek</th>
                                 <th style="width:85px;text-align:center;">Satuan <span class="text-danger">*</span></th>
                                 <th style="width:95px;text-align:center;" title="Kuantitas yang tertera pada surat jalan / nota vendor">Qty Nota / SJ</th>
                                 <th style="width:105px;text-align:center;" title="Kuantitas fisik diterima baik yang akan menambah stok gudang">Diterima (Stok) <span class="text-danger">*</span></th>
@@ -1543,18 +1535,6 @@
         selectedPoId: '{{ old("purchase_order_id", $selectedPoId ?? "") }}'
     };
 
-    function onFileAttachmentChange(input) {
-        var title = document.getElementById('erpFileTitle');
-        var subtitle = document.getElementById('erpFileSubtitle');
-        if (input.files && input.files.length > 0) {
-            var file = input.files[0];
-            if (title) title.textContent = file.name;
-            if (subtitle) subtitle.textContent = (file.size / 1024).toFixed(1) + ' KB — File siap diunggah';
-        } else {
-            if (title) title.textContent = 'Pilih Foto / Scan Surat Jalan';
-            if (subtitle) subtitle.textContent = 'JPG, PNG, atau PDF (Maks. 10MB)';
-        }
-    }
     </script>
     <script src="{{ asset('js/goods-receipt-create.js') }}?v={{ filemtime(public_path('js/goods-receipt-create.js')) }}"></script>
     <script>

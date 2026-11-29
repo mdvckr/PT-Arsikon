@@ -169,8 +169,6 @@ class GoodsReceiptPoReconciliationTest extends TestCase
         $this->assertEquals($this->po->id, $gr->purchase_order_id);
         $this->assertEquals($this->mr->id, $gr->material_request_id);
         $this->assertEquals('SJ-VENDOR-99881', $gr->invoice_number);
-        $this->assertNotNull($gr->attachment_path);
-        Storage::disk('public')->assertExists($gr->attachment_path);
 
         // 2. Konfirmasi Penerimaan Barang
         $confirmResponse = $this->actingAs($this->adminGudang)->post(route('goods-receipts.confirm', $gr));
@@ -196,7 +194,6 @@ class GoodsReceiptPoReconciliationTest extends TestCase
         $poShowResponse->assertSee('Verifikasi Penerimaan Barang Fisik Lapangan (Goods Receipts / GR)');
         $poShowResponse->assertSee($gr->receipt_number);
         $poShowResponse->assertSee('SJ-VENDOR-99881');
-        $poShowResponse->assertSee('Lihat Foto');
 
         // 4. Verifikasi Halaman Index PO (Pengadaan List)
         $poIndexResponse = $this->actingAs($this->adminPengadaan)->get(route('purchase-orders.index'));

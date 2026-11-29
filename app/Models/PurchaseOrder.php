@@ -25,6 +25,8 @@ class PurchaseOrder extends Model
         'expected_delivery',
         'total_amount',
         'paid_amount',
+        'payment_condition',
+        'dp_amount',
         'terms',
         'notes',
         'attachment_path',
@@ -37,7 +39,7 @@ class PurchaseOrder extends Model
 
     protected $casts = [
         'order_date' => 'date', 'expected_delivery' => 'date',
-        'total_amount' => 'decimal:2', 'paid_amount' => 'decimal:2',
+        'total_amount' => 'decimal:2', 'paid_amount' => 'decimal:2', 'dp_amount' => 'decimal:2',
         'approved_at' => 'datetime',
         'week_number' => 'integer',
         'month' => 'integer',
@@ -81,6 +83,38 @@ class PurchaseOrder extends Model
     public function getRemainingAmountAttribute(): float
     {
         return (float)$this->total_amount - (float)$this->paid_amount;
+    }
+
+    public function getPaymentConditionLabelAttribute(): string
+    {
+        return match ($this->payment_condition) {
+            'dp'    => 'DP / Uang Muka',
+            'paid'  => 'Lunas',
+            default => 'Belum Dibayar',
+        };
+    }
+
+    public function getPaymentConditionColorAttribute(): string
+    {
+        return match ($this->payment_condition) {
+            'dp'    => 'warning',
+            'paid'  => 'success',
+            default => 'danger',
+        };
+    }
+
+    public function getSupplierDebtAmountAttribute(): float
+    {
+        $condition = $this->payment_condition ?? 'unpaid';
+        if ($condition === 'paid') {
+            return 0.0;
+        }
+
+        $base = (float) ($this->nilai_sah > 0 ? $this->nilai_sah : $this->total_amount);
+        $dp = (float) ($this->dp_amount ?? 0);
+        $debt = $base - $dp - (float) $this->verified_payment_amount;
+
+        return $debt > 0 ? round($debt, 2) : 0.0;
     }
 
     public function getProjectAttribute(): ?Project
@@ -168,6 +202,7 @@ class PurchaseOrder extends Model
     public function getPayableRemainingAmountAttribute(): float
     {
         $validAmount = $this->nilai_sah;
+        $dpAmount = (float) ($this->dp_amount ?? 0);
 
         // Jika nilai_sah dari GR formal 0, namun memiliki bukti nota pembelian fisik (bon belanja lapangan)
         if ($validAmount <= 0 && $this->receipts()->exists()) {
@@ -181,7 +216,8 @@ class PurchaseOrder extends Model
             return 0.0;
         }
 
-        return max(0.0, round($validAmount - $this->committed_payment_amount, 2));
+        $remaining = $validAmount - $dpAmount - $this->committed_payment_amount;
+        return max(0.0, round($remaining, 2));
     }
 
     public function getWithheldSummaryAttribute(): array

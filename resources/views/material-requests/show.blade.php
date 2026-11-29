@@ -720,31 +720,6 @@
         </div>
         @endif
 
-        {{-- 2. Butuh PO ke Vendor --}}
-        @if(!auth()->user()->hasRole('Owner') && in_array($materialRequest->status, ['approved', 'partially_fulfilled']) && $hasPurchaseItems)
-        <div class="mb-4 p-4 rounded-xl border flex items-center justify-between gap-4 flex-wrap" style="background:#fffbeb;border-color:#fcd34d;">
-            <div class="flex items-center gap-3.5">
-                <div class="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center text-lg shrink-0 shadow-sm">
-                    <x-lucide-shopping-cart />
-                </div>
-                <div>
-                    <h4 class="text-sm font-bold text-amber-950 m-0">
-                        PO Lapangan Memerlukan Penerbitan Purchase Order ke Vendor
-                    </h4>
-                    <p class="text-xs text-amber-800 m-0 mt-0.5">
-                        Terdapat item barang dengan jalur pembelian vendor yang kuotanya belum selesai dipesan.
-                    </p>
-                </div>
-            </div>
-            @if($canCreatePo)
-            <a href="{{ route('purchase-orders.create', ['from_mr_id' => $materialRequest->id]) }}" class="btn-dossier-primary" style="background:#ea580c;border-color:#c2410c;">
-                <x-lucide-shopping-cart />
-                <span>Terbitkan PO Vendor Sekarang</span>
-            </a>
-            @endif
-        </div>
-        @endif
-
         {{-- 3. Alasan Penolakan --}}
         @if($materialRequest->rejection_reason)
         <div class="mb-4 p-4 rounded-xl border flex items-center gap-3.5" style="background:#fef2f2;border-color:#fca5a5;">
@@ -1190,7 +1165,7 @@
                             <th>Pemasok / Referensi PO</th>
                             <th>Penerima</th>
                             <th style="text-align:center;">Status</th>
-                            <th style="text-align:center;width:90px;">Aksi</th>
+                           
                         </tr>
                     </thead>
                     <tbody>
@@ -1217,13 +1192,7 @@
                                     <span class="badge" style="background:#fffbeb;color:#b45309;border:1px solid #fde68a;font-size:10.5px;padding:3px 8px;border-radius:8px;font-weight:600;">Draft</span>
                                 @endif
                             </td>
-                            <td style="text-align:center;">
-                                <a href="{{ route('goods-receipts.show', $gr) }}" class="btn-dossier-secondary" style="padding:4px 10px;font-size:11.5px;">
-                                    <span>Buka</span>
-                                    <x-lucide-arrow-right class="text-[10px]" />
-                                </a>
-                            </td>
-                        </tr>
+                                                  </tr>
                         @endforeach
                     </tbody>
                 </table>

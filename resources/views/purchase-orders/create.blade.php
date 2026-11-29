@@ -61,7 +61,7 @@
                         </optgroup>
                         <optgroup label="Input Bebas">
                             <option value="manual" {{ old('supplier_name') && !old('supplier_id') ? 'selected' : '' }}>
-                                + Ketik Nama Toko / Supplier Baru (Bebas)
+                                 Ketik Nama Toko / Supplier Baru (Bebas)
                             </option>
                         </optgroup>
                     </select>
@@ -157,6 +157,34 @@
                     <small class="text-muted block mt-1" style="font-size:11px;">Input bebas nama/kontak untuk bagian "CP :" di lembar cetak PDF PO.</small>
                 </div>
 
+<div class="md:col-span-3" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:14px 16px;">
+                    <div class="flex items-center gap-2 mb-3">
+                        <x-lucide-wallet class="text-primary" />
+                        <h4 style="font-size:14px; font-weight:700; color:#0f172a; margin:0;">Ketentuan Pembayaran PO (DP / Piutang ke Supplier)</h4>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        <div>
+                            <label class="form-label font-semibold">Status Pembayaran <span class="text-danger">*</span></label>
+                            <select name="payment_condition" id="payment_condition" class="form-control" onchange="togglePoDpInput(); updatePoDebtPreview();">
+                                <option value="unpaid" {{ old('payment_condition','unpaid') === 'unpaid' ? 'selected' : '' }}>Belum Dibayar</option>
+                                <option value="dp" {{ old('payment_condition') === 'dp' ? 'selected' : '' }}>DP / Uang Muka</option>
+                                <option value="paid" {{ old('payment_condition') === 'paid' ? 'selected' : '' }}>Lunas</option>
+                            </select>
+                            <small class="text-muted block mt-1" style="font-size:11px;">Pilih cara bayar awal yang disepakati dengan supplier.</small>
+                        </div>
+                        <div id="po_dp_wrap" style="{{ old('payment_condition') === 'dp' ? '' : 'display:none;' }}">
+                            <label class="form-label font-semibold">Nominal DP (Rp) <span class="text-danger">*</span></label>
+                            <input type="number" step="0.01" min="0" name="dp_amount" id="po_dp_amount" value="{{ old('dp_amount', 0) }}" class="form-control" oninput="updatePoDebtPreview()">
+                            <small class="text-muted block mt-1" style="font-size:11px;">DP mengurangi utang ke supplier.</small>
+                        </div>
+                        <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px;">
+                            <div style="font-size:10.5px; font-weight:700; color:#64748b; text-transform:uppercase;">Estimasi Utang ke Supplier</div>
+                            <div id="po_debt_preview" style="font-size:16px; font-weight:800; color:#b91c1c; margin-top:4px;">Rp 0</div>
+                            <small class="text-muted" style="font-size:10.5px;">Nilai PO − DP − pembayaran terverifikasi.</small>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="md:col-span-3">
                     <label class="form-label font-semibold">Catatan</label>
                     <input type="text" name="notes" value="{{ old('notes') }}" class="form-control" placeholder="Catatan khusus / instruksi pengiriman...">
@@ -180,12 +208,6 @@
                     <p class="text-muted text-xs">Pilih dari Master Material terdaftar atau dari PO Lapangan (barang baru/manual proyek).</p>
                 </div>
                 <div class="flex items-center gap-2">
-                    <a href="{{ route('purchase-orders.template-items-excel') }}" class="btn btn-sm btn-outline-secondary" title="Unduh Template Excel Item PO">
-                        <x-lucide-download class="me-1" /> Unduh Template
-                    </a>
-                    <button type="button" class="btn btn-sm btn-success" onclick="openImportPoExcelModal()" title="Import Rincian Item dari Excel">
-                        <x-lucide-file-spreadsheet class="me-1" /> Import Excel
-                    </button>
                     <button type="button" class="btn btn-sm btn-secondary" onclick="addPoRow()">
                         <x-lucide-plus class="me-1" /> Tambah Item
                     </button>
@@ -645,7 +667,35 @@
             const qty = parseFloat(row.querySelector('.po-qty').value) || 0;
             const price = parseFloat(row.querySelector('.po-price').value) || 0;
             row.querySelector('.po-subtotal').value = 'Rp ' + (qty * price).toLocaleString('id-ID');
+            if (typeof updatePoDebtPreview === 'function') updatePoDebtPreview();
         }
+
+        function togglePoDpInput() {
+            const sel = document.getElementById('payment_condition');
+            const wrap = document.getElementById('po_dp_wrap');
+            if (wrap) wrap.style.display = (sel && sel.value === 'dp') ? '' : 'none';
+            updatePoDebtPreview();
+        }
+
+        function updatePoDebtPreview() {
+            let total = 0;
+            document.querySelectorAll('.po-qty').forEach(function (q) {
+                const row = q.closest('tr');
+                const price = row ? row.querySelector('.po-price') : null;
+                total += (parseFloat(q.value) || 0) * (parseFloat(price && price.value) || 0);
+            });
+            const sel = document.getElementById('payment_condition');
+            const dpInput = document.getElementById('po_dp_amount');
+            const condition = sel ? sel.value : 'unpaid';
+            const dp = (condition === 'dp') ? (parseFloat(dpInput && dpInput.value) || 0) : 0;
+            const debt = Math.max(0, total - dp);
+            const el = document.getElementById('po_debt_preview');
+            if (el) el.textContent = 'Rp ' + Math.round(debt).toLocaleString('id-ID');
+        }
+
+        // init
+        togglePoDpInput();
+        updatePoDebtPreview();
 
         function addPoRow() {
             const tbody = document.getElementById('po-items-tbody');

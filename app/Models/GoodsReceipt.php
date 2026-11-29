@@ -22,9 +22,8 @@ class GoodsReceipt extends Model
         'received_by_name',
         'created_by',
         'status',
-        'invoice_number',
-        'attachment_path',
-        'receipt_date',
+'invoice_number',
+'receipt_date',
         'notes',
         'confirmed_by',
         'confirmed_at',
@@ -86,12 +85,7 @@ class GoodsReceipt extends Model
         return $this->status === 'confirmed';
     }
 
-    public function getAttachmentUrlAttribute(): ?string
-    {
-        return $this->attachment_path ? asset('storage/' . $this->attachment_path) : null;
-    }
-
-    public static function generateReceiptNumber(): string
+public static function generateReceiptNumber(): string
     {
         return \App\Services\DocumentNumberService::generate('GR', (int) date('Y'));
     }

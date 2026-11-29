@@ -103,7 +103,6 @@ class GoodsReceiptService {
                 'created_by'          => $userId,
                 'status'              => 'draft',
                 'invoice_number'      => $validated['invoice_number'] ?? null,
-                'attachment_path'     => $validated['attachment_path'] ?? null,
                 'receipt_date'        => $validated['received_at'],
                 'notes'               => $validated['notes'] ?? null,
             ]);
@@ -163,7 +162,7 @@ class GoodsReceiptService {
                                 $toolName,
                                 !empty($item['category_id']) ? (int) $item['category_id'] : null,
                                 $item['custom_type'] ?? null,
-                                null,
+                                $item['brand'] ?? null,
                                 $item['specification'] ?? null,
                                 $item['custom_sku'] ?? null
                             );
@@ -180,7 +179,7 @@ class GoodsReceiptService {
                                 $item['custom_unit'] ?? ($item['unit'] ?? 'unit'),
                                 !empty($item['category_id']) ? (int) $item['category_id'] : null,
                                 $item['custom_type'] ?? null,
-                                null,
+                                $item['brand'] ?? null,
                                 $item['specification'] ?? null,
                                 $item['custom_sku'] ?? null
                             );
@@ -188,6 +187,9 @@ class GoodsReceiptService {
                         $materialId = $mat->id;
                     }
                 }
+
+                // Sinkronkan merek ke master (update langsung jika berbeda / kosong)
+                $this->syncMasterBrand($isTool, $materialId, $toolId, $item['brand'] ?? null);
 
                 GoodsReceiptItem::create([
                     'goods_receipt_id'         => $receipt->id,
@@ -250,9 +252,6 @@ class GoodsReceiptService {
                 'receipt_date'        => $validated['received_at'],
                 'notes'               => $validated['notes'] ?? null,
             ];
-            if (array_key_exists('attachment_path', $validated)) {
-                $updateData['attachment_path'] = $validated['attachment_path'];
-            }
             $receipt->update($updateData);
 
             // Hapus semua item lama
@@ -309,7 +308,7 @@ class GoodsReceiptService {
                                 $toolName,
                                 !empty($item['category_id']) ? (int) $item['category_id'] : null,
                                 $item['custom_type'] ?? null,
-                                null,
+                                $item['brand'] ?? null,
                                 $item['specification'] ?? null,
                                 $item['custom_sku'] ?? null
                             );
@@ -326,7 +325,7 @@ class GoodsReceiptService {
                                 $item['custom_unit'] ?? ($item['unit'] ?? 'unit'),
                                 !empty($item['category_id']) ? (int) $item['category_id'] : null,
                                 $item['custom_type'] ?? null,
-                                null,
+                                $item['brand'] ?? null,
                                 $item['specification'] ?? null,
                                 $item['custom_sku'] ?? null
                             );
@@ -334,6 +333,9 @@ class GoodsReceiptService {
                         $materialId = $mat->id;
                     }
                 }
+
+                // Sinkronkan merek ke master (update langsung jika berbeda / kosong)
+                $this->syncMasterBrand($isTool, $materialId, $toolId, $item['brand'] ?? null);
 
                 GoodsReceiptItem::create([
                     'goods_receipt_id'         => $receipt->id,
@@ -827,6 +829,34 @@ class GoodsReceiptService {
                 $allPosReceived = $mr->purchaseOrders->every(fn($p) => in_array($p->status, ['received', 'closed']));
                 if ($allPosReceived) {
                     $mr->update(['status' => 'fulfilled']);
+                }
+            }
+        }
+    }
+
+    /**
+     * Sinkronkan merek dari form penerimaan ke master material/tool.
+     * Update langsung jika merek master masih kosong / "Custom / Proyek" atau berbeda.
+     */
+    private function syncMasterBrand(bool $isTool, ?int $materialId, ?int $toolId, ?string $brand): void
+    {
+        $brand = $brand !== null ? trim($brand) : null;
+        if ($brand === null || $brand === '') {
+            return;
+        }
+
+        if ($isTool) {
+            if ($toolId) {
+                $tool = Tool::find($toolId);
+                if ($tool && $tool->brand !== $brand) {
+                    $tool->update(['brand' => $brand]);
+                }
+            }
+        } else {
+            if ($materialId) {
+                $material = Material::find($materialId);
+                if ($material && $material->brand !== $brand) {
+                    $material->update(['brand' => $brand]);
                 }
             }
         }

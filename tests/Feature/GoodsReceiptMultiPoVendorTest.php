@@ -50,7 +50,7 @@ class GoodsReceiptMultiPoVendorTest extends TestCase
         $this->vendorB = Supplier::firstOrCreate(['name' => 'CV Vendor Material B'], ['phone' => '0822222222']);
 
         $this->adminUser = User::where('email', 'admin.pusat@arsikon.co.id')->firstOrFail();
-        $this->fieldUser = User::where('email', 'admin.proyek1@arsikon.co.id')->firstOrFail();
+        $this->fieldUser = User::where('email', 'logistik.proyek@arsikon.co.id')->firstOrFail();
 
         $this->category = Category::first() ?? Category::create(['code' => 'CAT-01', 'name' => 'Material Konstruksi']);
         $this->unit = Unit::first() ?? Unit::create(['name' => 'Batang', 'symbol' => 'btg']);

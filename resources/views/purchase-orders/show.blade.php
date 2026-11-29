@@ -120,36 +120,6 @@
         </div>
     @endif
 
-    @if(session('show_print_prompt'))
-        <div style="background:#eff6ff;border:1.5px solid #3b82f6;color:#1e40af;padding:14px 18px;border-radius:8px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-            <div>
-                <x-lucide-printer class="me-2" />
-                <strong>PO berhasil dibuat!</strong> Apakah Anda ingin mencetak dokumen Purchase Order ini?
-            </div>
-            <div style="display:flex;gap:8px;flex-shrink:0;flex-wrap:wrap;">
-                @if($canViewPrice)
-                    <a href="{{ route('purchase-orders.print', ['purchaseOrder' => $purchaseOrder->id, 'mode' => 'official']) }}" target="_blank"
-                       style="background:#0f766e;color:#fff;padding:7px 14px;border-radius:6px;font-size:12.5px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:5px;">
-                        <x-lucide-file-spreadsheet /> Cetak Resmi (Harga)
-                    </a>
-                    <a href="{{ route('purchase-orders.print', ['purchaseOrder' => $purchaseOrder->id, 'mode' => 'blind']) }}" target="_blank"
-                       style="background:#475569;color:#fff;padding:7px 14px;border-radius:6px;font-size:12.5px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:5px;">
-                        <x-lucide-shield-check /> Cetak Lapangan (Tanpa Harga)
-                    </a>
-                @else
-                    <a href="{{ route('purchase-orders.print', ['purchaseOrder' => $purchaseOrder->id, 'mode' => 'blind']) }}" target="_blank"
-                       style="background:#475569;color:#fff;padding:7px 14px;border-radius:6px;font-size:12.5px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:5px;">
-                        <x-lucide-printer /> Cetak PO Lapangan
-                    </a>
-                @endif
-                <button onclick="this.parentElement.parentElement.remove()"
-                        style="background:transparent;border:1px solid #93c5fd;color:#1d4ed8;padding:7px 12px;border-radius:6px;font-size:12.5px;cursor:pointer;">
-                    Lewati
-                </button>
-            </div>
-        </div>
-    @endif
-
     <!-- Section Header PO -->
     <div class="card mb-4" style="padding:20px;">
         <div class="grid grid-cols-1 md:grid-cols-4 gap-4" style="font-size:14px;">
@@ -750,4 +720,5 @@
             </table>
         </div>
     </div>
+
 </x-app-layout>

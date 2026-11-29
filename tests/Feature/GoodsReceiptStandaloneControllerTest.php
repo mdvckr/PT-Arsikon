@@ -69,7 +69,7 @@ class GoodsReceiptStandaloneControllerTest extends TestCase
         $response->assertOk();
         $response->assertSee('Penerimaan Barang');
         $response->assertSee('Tambah Baris Barang');
-        $response->assertSee('Gudang Tujuan');
+        $response->assertDontSee('Gudang Tujuan');
         $response->assertSee('name="warehouse_id"', false);
         $response->assertDontSee('Pilih Purchase Order (Wajib)');
         $response->assertSee('Hubungkan PO Lapangan');
@@ -673,6 +673,81 @@ class GoodsReceiptStandaloneControllerTest extends TestCase
         $this->assertStringContainsString('autoDetectUnitFromName', $js);
         $this->assertStringContainsString('applyUnitToSelect', $js);
         $this->assertStringContainsString('autoDetectUnitFromName(idx, val)', $js);
+    }
+
+    public function test_goods_receipt_size_and_unit_are_decoupled_from_item_name(): void
+    {
+        $js = file_get_contents(public_path('js/goods-receipt-create.js'));
+
+        $this->assertStringNotContainsString("parts.push(size)", $js);
+        $this->assertStringNotContainsString("parts.push(unit)", $js);
+
+        $postData = [
+            'warehouse_id'     => $this->warehouse->id,
+            'received_at'      => now()->format('Y-m-d'),
+            'received_by_name' => 'Petugas Gudang',
+            'supplier_id'      => $this->supplier->id,
+            'items'            => [
+                [
+                    'item_type'     => 'material',
+                    'name'          => 'Bata Merah Standar',
+                    'size'          => '10x20 cm',
+                    'brand'         => 'Lokal Super',
+                    'type'          => 'Bata',
+                    'custom_unit'   => 'buah',
+                    'quantity'      => 500,
+                    'qty_shipped'   => 500,
+                    'condition'     => 'good',
+                ],
+            ],
+        ];
+
+        $response = $this->actingAs($this->gudangUser)->post(route('goods-receipts.store'), $postData);
+        $response->assertSessionHasNoErrors();
+
+        $material = Material::where('name', 'Bata Merah Standar')->first();
+        $this->assertNotNull($material, 'Material should be saved with exact name');
+        $this->assertEquals('10x20 cm', $material->size);
+        $this->assertEquals('Buah', $material->unit?->name);
+        $this->assertEquals('Lokal Super', $material->brand);
+    }
+
+    public function test_goods_receipt_updates_master_brand_from_form(): void
+    {
+        $unit = \App\Models\Unit::firstOrCreate(['code' => 'ZAK'], ['name' => 'Zak']);
+        $material = Material::create([
+            'sku' => 'MAT-BRAND-01',
+            'name' => 'Cat Dinding Master',
+            'category_id' => $this->category->id,
+            'unit_id' => $unit->id,
+            'brand' => 'Custom / Proyek',
+        ]);
+
+        $postData = [
+            'warehouse_id'     => $this->warehouse->id,
+            'received_at'      => now()->format('Y-m-d'),
+            'received_by_name' => 'Petugas Gudang',
+            'supplier_id'      => $this->supplier->id,
+            'items'            => [
+                [
+                    'item_type'    => 'material',
+                    'material_id'  => $material->id,
+                    'name'         => 'Cat Dinding Master',
+                    'brand'        => 'Dulux Weathershield',
+                    'quantity'     => 5,
+                    'qty_shipped'  => 5,
+                    'condition'    => 'good',
+                ],
+            ],
+        ];
+
+        $response = $this->actingAs($this->gudangUser)->post(route('goods-receipts.store'), $postData);
+        $response->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('materials', [
+            'id'    => $material->id,
+            'brand' => 'Dulux Weathershield',
+        ]);
     }
 }
 

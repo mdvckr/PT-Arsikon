@@ -11,6 +11,31 @@
             <p class="text-muted" style="font-size:13px;">Manajemen Pesanan Pembelian</p>
         </div>
         <div class="flex gap-2 items-center">
+            <button type="button" 
+                    id="btnTriggerExportExcelPo"
+                    onclick="openExportExcelPoModal()"
+                    class="btn btn-secondary border shadow-sm flex items-center gap-1.5 font-semibold text-emerald-800"
+                    style="background:#f0fdf4;border-color:#bbf7d0;cursor:pointer;border-radius:6px;padding:6px 12px;font-size:13px;"
+                    title="Export Rekapitulasi Purchase Order ke Excel dengan Foto">
+                <x-lucide-file-spreadsheet class="text-emerald-600 w-4 h-4" />
+                <span>Export Excel PO</span>
+            </button>
+
+            <a href="{{ route('purchase-orders.weekly-report') }}" 
+               target="_blank" 
+               class="btn btn-secondary border shadow-sm flex items-center gap-1.5 font-semibold text-slate-800"
+               style="background:#f8fafc;border-color:#cbd5e1;border-radius:6px;padding:6px 12px;font-size:13px;"
+               title="Cetak Rekapitulasi Surat PO Minggu Berjalan">
+                <x-lucide-printer class="text-primary w-4 h-4" />
+                <span>Cetak PO Minggu Ini</span>
+                <span class="badge badge-primary text-xs ml-1" style="font-size:10.5px;padding:2px 6px;">W{{ \Carbon\Carbon::now()->weekOfMonth }}</span>
+            </a>
+
+            @can('create', App\Models\PurchaseOrder::class)
+                <a href="{{ route('purchase-orders.create') }}" class="btn btn-primary" style="background:#ea580c;border-color:#ea580c;color:#ffffff;font-weight:600;display:inline-flex;align-items:center;gap:6px;border-radius:6px;padding:6px 14px;font-size:13px;box-shadow:0 2px 4px rgba(234,88,12,0.25);">
+                    <x-lucide-plus class="w-4 h-4" /> Buat PO Baru
+                </a>
+            @endcan
         </div>
     </div>
 
@@ -246,7 +271,7 @@
                                             </div>
                                         @endif
                                     </td>
-                                    <td style="text-align:center;">
+                                     <td style="text-align:center;">
                                         <div class="flex justify-center gap-1">
                                             <a href="{{ route('purchase-orders.show', $po) }}" class="btn btn-sm btn-secondary btn-icon" title="Detail PO">
                                                 <x-lucide-eye />
@@ -258,18 +283,6 @@
                                                     </a>
                                                 @endif
                                             @endcan
-                                            @if($canViewPrice)
-                                                <a href="{{ route('purchase-orders.print', ['purchaseOrder' => $po->id, 'mode' => 'official']) }}" target="_blank" class="btn btn-sm btn-light border btn-icon" style="color:#0f766e;" title="Cetak PO Resmi (Harga)">
-                                                    <x-lucide-printer />
-                                                </a>
-                                                <a href="{{ route('purchase-orders.print', ['purchaseOrder' => $po->id, 'mode' => 'blind']) }}" target="_blank" class="btn btn-sm btn-light border btn-icon" style="color:#475569;" title="Cetak PO Lapangan (Tanpa Harga / Rp 0)">
-                                                    <x-lucide-shield-check />
-                                                </a>
-                                            @else
-                                                <a href="{{ route('purchase-orders.print', ['purchaseOrder' => $po->id, 'mode' => 'blind']) }}" target="_blank" class="btn btn-sm btn-light border btn-icon" style="color:#475569;" title="Cetak PO Lapangan">
-                                                    <x-lucide-printer />
-                                                </a>
-                                            @endif
                                         </div>
                                     </td>
                                 </tr>
@@ -291,7 +304,13 @@
             <x-lucide-receipt class="text-muted mb-3" style="font-size:36px;color:#94a3b8;" />
             <h4 class="font-semibold text-slate-700 mb-1">Belum Ada Purchase Order</h4>
             <p class="text-muted text-sm mb-4">Tidak ada PO yang sesuai dengan filter atau belum ada PO yang dibuat.</p>
-
+            @can('create', App\Models\PurchaseOrder::class)
+                <div>
+                    <a href="{{ route('purchase-orders.create') }}" class="btn btn-primary" style="background:#ea580c;border-color:#ea580c;color:#ffffff;font-weight:600;display:inline-flex;align-items:center;gap:6px;border-radius:6px;padding:8px 16px;font-size:13px;box-shadow:0 2px 4px rgba(234,88,12,0.25);">
+                        <x-lucide-plus class="w-4 h-4" /> Buat PO Pertama
+                    </a>
+                </div>
+            @endcan
         </div>
     @endif
 
