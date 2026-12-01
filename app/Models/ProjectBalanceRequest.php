@@ -24,6 +24,10 @@ class ProjectBalanceRequest extends Model
         'approved_by',
         'approved_at',
         'reference_number',
+        'transfer_proof_path',
+        'transfer_proof_uploaded_at',
+        'transfer_proof_uploaded_by',
+        'payment_id',
         'rejection_reason',
         'signer_requester',
         'signer_site_manager',
@@ -31,9 +35,10 @@ class ProjectBalanceRequest extends Model
     ];
 
     protected $casts = [
-        'amount'       => 'decimal:2',
-        'request_date' => 'date',
-        'approved_at'  => 'datetime',
+        'amount'                     => 'decimal:2',
+        'request_date'               => 'date',
+        'approved_at'                => 'datetime',
+        'transfer_proof_uploaded_at' => 'datetime',
     ];
 
     protected static function booted(): void
@@ -61,6 +66,38 @@ class ProjectBalanceRequest extends Model
     public function approver(): BelongsTo
     {
         return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    public function transferProofUploader(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'transfer_proof_uploaded_by');
+    }
+
+    public function payment(): BelongsTo
+    {
+        return $this->belongsTo(Payment::class);
+    }
+
+    public function getHasTransferProofAttribute(): bool
+    {
+        return !empty($this->resolved_transfer_proof_path);
+    }
+
+    public function getResolvedTransferProofPathAttribute(): ?string
+    {
+        if (!empty($this->transfer_proof_path)) {
+            return $this->transfer_proof_path;
+        }
+        if (!empty($this->payment?->proof_file)) {
+            return $this->payment->proof_file;
+        }
+        if (!empty($this->reference_number)) {
+            return Payment::where('project_id', $this->project_id)
+                ->where('reference_number', $this->reference_number)
+                ->whereNotNull('proof_file')
+                ->value('proof_file');
+        }
+        return null;
     }
 
     public function items(): HasMany

@@ -79,6 +79,8 @@ return new class extends Migration {
             $table->decimal('total_amount', 15, 2)->default(0.00);
             $table->decimal('paid_amount', 15, 2)->default(0.00);
             $table->text('terms')->nullable();
+            $table->string('payment_condition', 20)->default('unpaid');
+            $table->decimal('dp_amount', 15, 2)->default(0.00);
             $table->text('notes')->nullable();
             $table->string('attachment_path', 255)->nullable();
             $table->timestamp('approved_at')->nullable();
@@ -192,7 +194,10 @@ return new class extends Migration {
             $table->decimal('additional_fee', 15, 2)->default(0.00);
             $table->string('additional_fee_notes', 255)->nullable();
             $table->decimal('total_amount', 15, 2)->default(0.00);
+            $table->decimal('balance_shortage', 15, 2)->default(0.00);
             $table->string('payment_status')->default('unpaid');
+            $table->timestamp('processed_at')->nullable();
+            $table->foreignId('processed_by')->nullable()->constrained('users')->nullOnDelete();
             $table->string('payment_source', 50)->default('project_cash');
             $table->string('paid_by_name', 150)->nullable();
             $table->text('notes')->nullable();
@@ -281,6 +286,10 @@ return new class extends Migration {
             $table->foreignId('approved_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamp('approved_at')->nullable();
             $table->string('reference_number', 100)->nullable();
+            $table->string('transfer_proof_path')->nullable();
+            $table->timestamp('transfer_proof_uploaded_at')->nullable();
+            $table->foreignId('transfer_proof_uploaded_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->foreignId('payment_id')->nullable()->constrained('payments')->nullOnDelete();
             $table->text('rejection_reason')->nullable();
             $table->string('signer_requester', 150)->nullable();
             $table->string('signer_site_manager', 150)->nullable();

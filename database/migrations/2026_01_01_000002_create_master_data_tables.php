@@ -19,6 +19,7 @@ return new class extends Migration {
             $table->string('code')->unique();
             $table->string('name');
             $table->string('location')->nullable();
+            $table->text('description')->nullable();
             $table->enum('status', ['planning', 'active', 'completed', 'on_hold'])->default('active');
             $table->decimal('operational_balance', 15, 2)->default(0.00);
             $table->date('start_date')->nullable();

@@ -23,7 +23,7 @@
         formatRupiah(num) {
             return 'Rp ' + (new Intl.NumberFormat('id-ID')).format(Math.round(num || 0));
         }
-    }" class="space-y-5 max-w-4xl mx-auto" data-animate="panel">
+    }" class="w-full space-y-5" data-animate="panel">
 
         {{-- Top Nav --}}
         <div class="flex items-center justify-between gap-3 text-xs">

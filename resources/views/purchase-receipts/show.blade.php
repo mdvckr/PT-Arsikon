@@ -54,6 +54,58 @@
             <x-lucide-circle-check class="me-2" />{{ session('success') }}
         </div>
     @endif
+    @if(session('warning'))
+        <div class="alert alert-warning mb-4" style="background:#fffbeb;border:1px solid #f59e0b;color:#92400e;padding:12px 16px;border-radius:8px;">
+            <x-lucide-clock class="me-2" />{{ session('warning') }}
+        </div>
+    @endif
+    @if(session('error'))
+        <div class="alert alert-danger mb-4" style="background:#fef2f2;border:1px solid #ef4444;color:#991b1b;padding:12px 16px;border-radius:8px;">
+            <x-lucide-circle-alert class="me-2" />{{ session('error') }}
+        </div>
+    @endif
+
+    @if($purchaseReceipt->payment_status === 'waiting_balance')
+        @php
+            $availBal = (float) ($purchaseReceipt->project?->operational_balance ?? 0);
+            $notaAmt = (float) $purchaseReceipt->total_amount;
+            $shortageNow = max(0, $notaAmt - $availBal);
+            $canProcessNow = $availBal >= ($notaAmt - 0.001);
+        @endphp
+        <div class="mb-4 p-4 rounded-xl" style="background:#fff7ed;border:1.5px solid #fb923c;color:#9a3412;">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                    <div class="flex items-center gap-2 font-bold text-sm" style="color:#9a3412;">
+                        <x-lucide-clock class="w-4 h-4 text-amber-600" />
+                        <span>Status Nota: MENUNGGU SALDO (Belum Memotong Saldo Kas)</span>
+                    </div>
+                    <p class="text-xs mt-1" style="color:#7c2d12;">
+                        Nota ini tersimpan tanpa memotong saldo kas proyek dan belum dibukukan sebagai pengeluaran final.
+                    </p>
+                    <div class="flex flex-wrap gap-4 mt-2 text-xs">
+                        <span>Saldo Tersedia: <strong class="text-slate-900">Rp {{ number_format($availBal, 0, ',', '.') }}</strong></span>
+                        <span>Nominal Nota: <strong class="text-slate-900">Rp {{ number_format($notaAmt, 0, ',', '.') }}</strong></span>
+                        @if(!$canProcessNow)
+                            <span>Kekurangan Saldo: <strong class="text-rose-700">Rp {{ number_format($shortageNow, 0, ',', '.') }}</strong></span>
+                        @else
+                            <span class="text-emerald-700 font-bold">✅ Saldo kas saat ini sudah mencukupi untuk memproses nota ini!</span>
+                        @endif
+                    </div>
+                </div>
+                @if($canProcessNow && auth()->user()->can('create purchase receipts'))
+                    <form action="{{ route('purchase-receipts.process-balance', $purchaseReceipt) }}" method="POST"
+                          data-confirm="Proses pelunasan nota ini sekarang? Saldo kas proyek akan dipotong Rp {{ number_format($notaAmt, 0, ',', '.') }} dan status berubah menjadi TERCATAT."
+                          data-confirm-title="Konfirmasi Proses Nota"
+                          data-confirm-btn="Ya, Proses & Potong Saldo">
+                        @csrf
+                        <button type="submit" class="btn btn-sm" style="background:#059669;color:#fff;font-weight:700;padding:8px 14px;border-radius:8px;border:none;">
+                            <x-lucide-check-circle class="me-1" /> Proses &amp; Potong Saldo Sekarang
+                        </button>
+                    </form>
+                @endif
+            </div>
+        </div>
+    @endif
 
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
         <!-- Card Informasii Utama -->
@@ -72,7 +124,11 @@
                     <div class="flex items-center gap-2 mt-1">
                         @if($purchaseReceipt->payment_status === 'paid')
                             <span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;font-weight:700;">
-                                <x-lucide-zap class="me-1" /> Lunas (Instan - Kas Proyek)
+                                <x-lucide-zap class="me-1" /> TERCATAT (Lunas{{ $purchaseReceipt->is_talangan ? ' - Talangan' : ' - Kas Proyek' }})
+                            </span>
+                        @elseif($purchaseReceipt->payment_status === 'waiting_balance')
+                            <span class="badge" style="background:#ffedd5;color:#9a3412;border:1px solid #fdba74;font-weight:700;">
+                                <x-lucide-clock class="me-1" /> MENUNGGU SALDO
                             </span>
                         @else
                             <span class="badge badge-{{ $purchaseReceipt->status_color }}">{{ $purchaseReceipt->status_label }}</span>

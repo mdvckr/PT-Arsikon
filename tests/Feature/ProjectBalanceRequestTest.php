@@ -201,14 +201,15 @@ class ProjectBalanceRequestTest extends TestCase
         // PO Pusat views Keuangan (payments.index) and sees the incoming pending alert
         $response = $this->actingAs($this->poPusatUser)->get(route('payments.index'));
         $response->assertStatus(200);
-        $response->assertSee('Ada 1 Pengajuan Kas Saldo Proyek Menunggu Persetujuan');
+        $response->assertSee('1 Menunggu Persetujuan');
 
         $initialBalance = (float) $this->project->operational_balance;
 
-        // PO Pusat directly approves the request from Keuangan
+        // PO Pusat directly approves the request from Keuangan (wajib upload bukti transfer)
         $approveResponse = $this->actingAs($this->poPusatUser)
             ->post(route('payments.approveBalanceRequest', $request), [
                 'reference_number' => 'TRF-BCA-98765',
+                'proof_file'       => UploadedFile::fake()->image('bukti_transfer.jpg'),
             ]);
 
         $approveResponse->assertRedirect();
@@ -338,7 +339,7 @@ class ProjectBalanceRequestTest extends TestCase
 
         $initialBalance = (float) $this->project->operational_balance;
 
-        $file = UploadedFile::fake()->create('bukti_transfer.jpg', 500, 'image/jpeg');
+        $file = UploadedFile::fake()->image('bukti_transfer.jpg');
 
         $response = $this->actingAs($this->poPusatUser)
             ->post(route('payments.approveBalanceRequest', $request), [

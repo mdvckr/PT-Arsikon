@@ -245,6 +245,7 @@ class ProjectBalanceRequestItemizedTest extends TestCase
             ->post(route('payments.approveBalanceRequest', $balanceRequest), [
                 'reference_number' => 'BKK-PUSAT-0099',
                 'notes'            => 'Disetujui penuh via transfer bank',
+                'proof_file'       => \Illuminate\Http\UploadedFile::fake()->image('bukti_bkk.jpg'),
             ]);
 
         $response->assertSessionHasNoErrors();
@@ -281,9 +282,11 @@ class ProjectBalanceRequestItemizedTest extends TestCase
             'status'              => 'pending',
         ]);
 
-        // POST tanpa reference_number & tanpa notes (seperti klik tombol Setujui langsung di modal/tabel)
+        // POST dengan bukti transfer tanpa reference_number & tanpa notes
         $response = $this->actingAs($this->adminPo)
-            ->post(route('payments.approveBalanceRequest', $balanceRequest), []);
+            ->post(route('payments.approveBalanceRequest', $balanceRequest), [
+                'proof_file' => \Illuminate\Http\UploadedFile::fake()->image('bukti_transfer.jpg'),
+            ]);
 
         $response->assertSessionHasNoErrors();
         $response->assertRedirect();

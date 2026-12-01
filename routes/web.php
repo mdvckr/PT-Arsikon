@@ -156,6 +156,7 @@ Route::middleware(['auth', 'auth.session', 'verified'])->group(function () {
     Route::get('/purchase-receipts/report/weekly',   [PurchaseReceiptController::class, 'weeklyReport'])->name('purchase-receipts.weekly-report');
     Route::get('/purchase-receipts/report/monthly',  [PurchaseReceiptController::class, 'monthlyReport'])->name('purchase-receipts.monthly-report');
     Route::patch('/purchase-receipts/{purchaseReceipt}/update-status', [PurchaseReceiptController::class, 'updateStatus'])->name('purchase-receipts.update-status');
+    Route::post('/purchase-receipts/{purchaseReceipt}/process-balance', [PurchaseReceiptController::class, 'processWaitingBalance'])->name('purchase-receipts.process-balance');
     Route::get('/purchase-receipts/{purchaseReceipt}/print',         [PurchaseReceiptController::class, 'print'])->name('purchase-receipts.print');
     Route::get('/purchase-receipts/{purchaseReceipt}/print-weekly',  [PurchaseReceiptController::class, 'printWeekly'])->name('purchase-receipts.print-weekly');
     Route::get('/purchase-receipts/{purchaseReceipt}/print-monthly', [PurchaseReceiptController::class, 'printMonthly'])->name('purchase-receipts.print-monthly');
@@ -220,7 +221,9 @@ Route::middleware(['auth', 'auth.session', 'verified'])->group(function () {
     Route::get('/payments/balance-requests', [PaymentController::class, 'balanceRequestsIndex'])->name('payments.balance-requests.index');
     Route::get('/payments/balance-requests/{balanceRequest}', [PaymentController::class, 'showBalanceRequest'])->name('payments.balance-requests.show');
     Route::get('/payments/balance-requests/{balanceRequest}/print', [PaymentController::class, 'printBalanceRequest'])->name('payments.balance-requests.print');
+    Route::get('/payments/balance-requests/{balanceRequest}/proof', [PaymentController::class, 'downloadBalanceRequestProof'])->name('payments.balance-requests.proof');
     Route::post('/payments/balance-requests/{balanceRequest}/approve', [PaymentController::class, 'approveBalanceRequest'])->name('payments.approveBalanceRequest');
+    Route::post('/payments/balance-requests/{balanceRequest}/upload-proof', [PaymentController::class, 'uploadBalanceRequestProof'])->name('payments.balance-requests.upload-proof');
     Route::post('/payments/balance-requests/{balanceRequest}/reject', [PaymentController::class, 'rejectBalanceRequest'])->name('payments.rejectBalanceRequest');
     Route::resource('payments', PaymentController::class)->only(['index','create','store','show']);
     Route::post('/payments/{payment}/verify', [PaymentController::class, 'verify'])->name('payments.verify');
@@ -232,6 +235,7 @@ Route::middleware(['auth', 'auth.session', 'verified'])->group(function () {
     Route::post('/project-balance-requests', [ProjectBalanceRequestController::class, 'store'])->name('project-balance-requests.store');
     Route::get('/project-balance-requests/{balanceRequest}', [ProjectBalanceRequestController::class, 'show'])->name('project-balance-requests.show');
     Route::get('/project-balance-requests/{balanceRequest}/print', [ProjectBalanceRequestController::class, 'print'])->name('project-balance-requests.print');
+    Route::get('/project-balance-requests/{balanceRequest}/proof', [PaymentController::class, 'downloadBalanceRequestProof'])->name('project-balance-requests.proof');
     Route::post('/project-balance-requests/{balanceRequest}/approve', [ProjectBalanceRequestController::class, 'approve'])->name('project-balance-requests.approve');
     Route::post('/project-balance-requests/{balanceRequest}/reject', [ProjectBalanceRequestController::class, 'reject'])->name('project-balance-requests.reject');
 

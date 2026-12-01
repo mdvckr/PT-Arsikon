@@ -21,7 +21,7 @@ class NotificationHelper {
         try {
             $adminPusats = User::role('Admin Pusat')->get();
             foreach ($adminPusats as $admin) {
-                $admin->notify(new SystemNotification($title, $message, $type, $url, $soundType));
+                self::sendNotificationSafely($admin, new SystemNotification($title, $message, $type, $url, $soundType));
             }
         } catch (\Throwable $e) {
             Log::warning('Gagal mengirim notifikasi Admin Pusat: ' . $e->getMessage());
@@ -40,7 +40,7 @@ class NotificationHelper {
             $owners = User::role('Owner')->get();
             foreach ($owners as $owner) {
                 // Notifikasi untuk Owner selalu bertipe 'info' untuk keperluan monitoring/laporan
-                $owner->notify(new SystemNotification(
+                self::sendNotificationSafely($owner, new SystemNotification(
                     "[Pantauan] " . $title,
                     $message,
                     'info',
@@ -76,7 +76,7 @@ class NotificationHelper {
             })->get();
 
             foreach ($admins as $admin) {
-                $admin->notify(new SystemNotification($title, $message, $type, $url, $soundType));
+                self::sendNotificationSafely($admin, new SystemNotification($title, $message, $type, $url, $soundType));
             }
         } catch (\Throwable $e) {
             Log::warning('Gagal mengirim notifikasi admin: ' . $e->getMessage());
@@ -99,7 +99,7 @@ class NotificationHelper {
             })->get();
 
             foreach ($admins as $admin) {
-                $admin->notify(new SystemNotification($title, $message, $type, $url, $soundType));
+                self::sendNotificationSafely($admin, new SystemNotification($title, $message, $type, $url, $soundType));
             }
 
             // Sertakan salinan informasi pemantauan untuk Owner
@@ -125,7 +125,7 @@ class NotificationHelper {
             })->get();
 
             foreach ($admins as $admin) {
-                $admin->notify(new SystemNotification($title, $message, $type, $url, $soundType));
+                self::sendNotificationSafely($admin, new SystemNotification($title, $message, $type, $url, $soundType));
             }
 
             // Sertakan salinan pemantauan untuk Owner
@@ -158,7 +158,7 @@ class NotificationHelper {
             }
 
             foreach ($projectAdmins as $admin) {
-                $admin->notify(new SystemNotification($title, $message, $type, $url, $soundType));
+                self::sendNotificationSafely($admin, new SystemNotification($title, $message, $type, $url, $soundType));
             }
         } catch (\Throwable $e) {
             Log::warning('Gagal mengirim notifikasi Admin Logistik Proyek: ' . $e->getMessage());
@@ -190,7 +190,7 @@ class NotificationHelper {
                     if ($warehouse && $warehouse->is_central) {
                         $gudangPusat = User::role('Admin Logistik Pusat')->get();
                         foreach ($gudangPusat as $admin) {
-                            $admin->notify(new SystemNotification($title, $message, $type, $url, 'approval'));
+                            self::sendNotificationSafely($admin, new SystemNotification($title, $message, $type, $url, 'approval'));
                         }
                     }
                 }
@@ -230,10 +230,19 @@ class NotificationHelper {
         ?string $url = null,
         ?string $soundType = null
     ): void {
+        self::sendNotificationSafely($user, new SystemNotification($title, $message, $type, $url, $soundType));
+    }
+
+    /**
+     * Kirim notifikasi ke satu user dengan isolasi error per penerima
+     * agar kegagalan channel broadcast/push (misal Reverb offline) tidak memblokir penerima berikutnya.
+     */
+    protected static function sendNotificationSafely(User $user, SystemNotification $notification): void
+    {
         try {
-            $user->notify(new SystemNotification($title, $message, $type, $url, $soundType));
+            $user->notify($notification);
         } catch (\Throwable $e) {
-            Log::warning('Gagal mengirim notifikasi user: ' . $e->getMessage());
+            Log::warning("Gagal mengirim notifikasi ke user #{$user->id} ({$user->email}): " . $e->getMessage());
         }
     }
 }

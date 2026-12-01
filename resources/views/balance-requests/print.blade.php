@@ -1,9 +1,12 @@
+@php
+    $isPoPusatPrint = auth()->check() && auth()->user()->hasRole('Admin Pengadaan');
+@endphp
 <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PENGAJUAN KAS LAPANGAN - {{ $balanceRequest->request_number ?? ('PKL-' . $balanceRequest->id) }}</title>
+    <title>{{ $isPoPusatPrint ? 'PENGAJUAN PEMBAYARAN' : 'PENGAJUAN KAS LAPANGAN' }} - {{ $balanceRequest->request_number ?? ('PKL-' . $balanceRequest->id) }}</title>
     <style>
         @page {
             size: A4 portrait;
@@ -270,7 +273,7 @@
                 <div class="company-sub">Formulir Resmi Permohonan Kas Operasional Lapangan (Petty Cash)</div>
             </div>
             <div class="header-title-col">
-                <div class="doc-title">PENGAJUAN KAS LAPANGAN</div>
+                <div class="doc-title">{{ $isPoPusatPrint ? 'PENGAJUAN PEMBAYARAN' : 'PENGAJUAN KAS LAPANGAN' }}</div>
                 <div class="doc-no">{{ $balanceRequest->request_number ?? ('PKL-' . $balanceRequest->id) }}</div>
             </div>
         </div>
@@ -303,7 +306,7 @@
                 <div class="meta-row">
                     <span class="meta-label">Ditujukan Kepada</span>
                     <span class="meta-colon">:</span>
-                    <span class="meta-val">{{ $balanceRequest->approver_display_name }} (Pengadaan)</span>
+                    <span class="meta-val">{{ $isPoPusatPrint ? 'Direktur PT Arsikon Cipta Karya' : ($balanceRequest->approver_display_name . ' (Pengadaan)') }}</span>
                 </div>
                 <div class="meta-row">
                     <span class="meta-label">Status Persetujuan</span>
@@ -376,40 +379,64 @@
             <div>{{ $balanceRequest->purpose }}</div>
         </div>
 
-        {{-- Tanda Tangan Resmi (PO Pusat sebagai Approval Final / Manajer Kas) --}}
+        {{-- Tanda Tangan Resmi --}}
         <div class="signatures">
-            <div class="sign-box">
-                <div>
-                    <div class="sign-header">Diajukan Oleh:</div>
-                    <div class="sign-role">Admin Pembelian Proyek</div>
+            @if($isPoPusatPrint)
+                <div class="sign-box">
+                    <div>
+                        <div class="sign-header">Diajukan Oleh:</div>
+                        <div class="sign-role">Admin Pengadaan Pusat</div>
+                    </div>
+                    <div class="sign-space"></div>
+                    <div class="sign-name">
+                        ( {{ auth()->user()?->name ?: $balanceRequest->approver_display_name }} )
+                    </div>
                 </div>
-                <div class="sign-space"></div>
-                <div class="sign-name">
-                    ( {{ $balanceRequest->signer_requester ?? $balanceRequest->requester?->name ?? 'Admin Pengadaan Proyek' }} )
-                </div>
-            </div>
 
-            <div class="sign-box">
-                <div>
-                    <div class="sign-header">Mengetahui / Diperiksa:</div>
-                    <div class="sign-role">Site Engineer / Site Manager</div>
+                <div class="sign-box">
+                    <div>
+                        <div class="sign-header">Menyetujui / Penerima Pengajuan:</div>
+                        <div class="sign-role">DIREKTUR</div>
+                    </div>
+                    <div class="sign-space"></div>
+                    <div class="sign-name">
+                        ( Direktur )
+                    </div>
                 </div>
-                <div class="sign-space"></div>
-                <div class="sign-name">
-                    ( {{ $balanceRequest->signer_site_manager ?? 'Site Manager Lapangan' }} )
+            @else
+                <div class="sign-box">
+                    <div>
+                        <div class="sign-header">Diajukan Oleh:</div>
+                        <div class="sign-role">Admin Pembelian Proyek</div>
+                    </div>
+                    <div class="sign-space"></div>
+                    <div class="sign-name">
+                        ( {{ $balanceRequest->signer_requester ?? $balanceRequest->requester?->name ?? 'Admin Pengadaan Proyek' }} )
+                    </div>
                 </div>
-            </div>
 
-            <div class="sign-box">
-                <div>
-                    <div class="sign-header">Disetujui & Dicairkan Oleh:</div>
-                    <div class="sign-role">Admin Pengadaan</div>
+                <div class="sign-box">
+                    <div>
+                        <div class="sign-header">Mengetahui / Diperiksa:</div>
+                        <div class="sign-role">Site Engineer / Site Manager</div>
+                    </div>
+                    <div class="sign-space"></div>
+                    <div class="sign-name">
+                        ( {{ $balanceRequest->signer_site_manager ?? 'Site Manager Lapangan' }} )
+                    </div>
                 </div>
-                <div class="sign-space"></div>
-                <div class="sign-name">
-                    ( {{ $balanceRequest->approver_display_name }} )
+
+                <div class="sign-box">
+                    <div>
+                        <div class="sign-header">Disetujui & Dicairkan Oleh:</div>
+                        <div class="sign-role">Admin Pengadaan</div>
+                    </div>
+                    <div class="sign-space"></div>
+                    <div class="sign-name">
+                        ( {{ $balanceRequest->approver_display_name }} )
+                    </div>
                 </div>
-            </div>
+            @endif
         </div>
     </div>
 

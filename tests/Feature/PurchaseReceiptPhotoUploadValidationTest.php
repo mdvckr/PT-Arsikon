@@ -55,7 +55,7 @@ class PurchaseReceiptPhotoUploadValidationTest extends TestCase
         $this->user->warehouses()->attach($wh->id);
     }
 
-    public function test_creating_purchase_receipt_without_image_fails_validation(): void
+    public function test_creating_purchase_receipt_without_image_succeeds(): void
     {
         $response = $this->actingAs($this->user)->post(route('purchase-receipts.store'), [
             'project_id'     => $this->project->id,
@@ -71,7 +71,10 @@ class PurchaseReceiptPhotoUploadValidationTest extends TestCase
             // 'image' intentionally not provided
         ]);
 
-        $response->assertSessionHasErrors('image');
+        $response->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('purchase_receipts', [
+            'project_id' => $this->project->id,
+        ]);
     }
 
     public function test_creating_purchase_receipt_with_valid_image_succeeds(): void

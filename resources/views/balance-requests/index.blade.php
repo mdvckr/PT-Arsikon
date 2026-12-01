@@ -209,17 +209,14 @@
                                         <span>Cetak</span>
                                     </a>
 
-                                    {{-- Tombol Approval Langsung untuk Admin Pengadaan Pusat (Jika status pending) --}}
-                                    @if(auth()->user()->hasAnyRole(['Admin Pengadaan', 'Admin Pengadaan', 'Admin Pusat', 'Super Admin']) && $req->status === 'pending')
-                                        <form method="POST" action="{{ route('project-balance-requests.approve', $req) }}" class="m-0 p-0 inline"
-                                              onsubmit="return confirm('Setujui pengajuan kas #{{ $req->request_number }} sebesar Rp {{ number_format($req->amount, 0, ',', '.') }}? Saldo kas proyek akan bertambah seketika tanpa approval Owner.')">
-                                            @csrf
-                                            <button type="submit" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1 transition shadow-2xs"
-                                                    title="Setujui & Cairkan Langsung">
-                                                <x-lucide-check class="w-3.5 h-3.5" />
-                                                <span>Setujui</span>
-                                            </button>
-                                        </form>
+                                    {{-- Tombol Periksa & Setujui untuk Admin Pengadaan Pusat (Jika status pending) --}}
+                                    @if(auth()->user()->hasAnyRole(['Admin Pengadaan', 'Super Admin']) && $req->status === 'pending')
+                                        <a href="{{ route('payments.balance-requests.show', $req) }}"
+                                           class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1 transition shadow-2xs"
+                                           title="Periksa &amp; Unggah Bukti Transfer">
+                                            <x-lucide-check class="w-3.5 h-3.5" />
+                                            <span>Setujui</span>
+                                        </a>
                                     @endif
                                 </div>
                             </td>

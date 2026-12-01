@@ -27,7 +27,10 @@ class PurchaseReceipt extends Model
         'additional_fee',
         'additional_fee_notes',
         'total_amount',
+        'balance_shortage',
         'payment_status',
+        'processed_at',
+        'processed_by',
         'payment_source',
         'paid_by_name',
         'notes',
@@ -49,31 +52,45 @@ class PurchaseReceipt extends Model
 
     protected $casts = [
         'receipt_date'         => 'date',
+        'processed_at'         => 'datetime',
         'items_subtotal'       => 'decimal:2',
         'global_discount'      => 'decimal:2',
         'shipping_fee'         => 'decimal:2',
         'additional_fee'       => 'decimal:2',
         'total_amount'         => 'decimal:2',
+        'balance_shortage'     => 'decimal:2',
     ];
 
     public function getStatusLabelAttribute(): string
     {
         return match($this->payment_status) {
-            'paid'      => 'Sudah Dibayar',
-            'unpaid'    => 'Belum Dibayar',
-            'cancelled' => 'Dibatalkan',
-            default     => 'Belum Dibayar',
+            'paid'            => 'TERCATAT (Lunas)',
+            'waiting_balance' => 'MENUNGGU SALDO',
+            'unpaid'          => 'Belum Dibayar',
+            'cancelled'       => 'Dibatalkan',
+            default           => 'Belum Dibayar',
         };
     }
 
     public function getStatusColorAttribute(): string
     {
         return match($this->payment_status) {
-            'paid'      => 'success',
-            'unpaid'    => 'warning',
-            'cancelled' => 'danger',
-            default     => 'warning',
+            'paid'            => 'success',
+            'waiting_balance' => 'warning',
+            'unpaid'          => 'warning',
+            'cancelled'       => 'danger',
+            default           => 'warning',
         };
+    }
+
+    public function getIsWaitingBalanceAttribute(): bool
+    {
+        return $this->payment_status === 'waiting_balance';
+    }
+
+    public function processor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'processed_by');
     }
 
     public function purchaseOrder(): BelongsTo

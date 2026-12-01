@@ -99,16 +99,6 @@
                         <small class="text-muted" style="font-size:11px;margin-top:2px;display:block;color:#92400e;">Nama pemilik uang untuk pencatatan penggantian (reimburse) dari pusat.</small>
                     </div>
 
-                    {{-- Upload Foto Nota --}}
-                    <div>
-                        <label class="form-label font-semibold">Upload Foto / Scan Nota Fisik <span class="text-danger">*</span></label>
-                        <input type="file" name="image" accept="image/*,application/pdf" class="form-control @error('image') is-invalid border-danger @enderror" style="padding:6px;" required>
-                        <small class="text-muted block mt-1" style="font-size:11px;">Format: JPG, PNG, WEBP, PDF (Wajib diunggah, Maks: 10MB).</small>
-                        @error('image')
-                            <div class="text-danger mt-1" style="font-size:11.5px; font-weight:600;">{{ $message }}</div>
-                        @enderror
-                    </div>
-
                     {{-- Catatan --}}
                     <div class="md:col-span-3">
                         <label class="form-label font-semibold">Catatan / Keterangan Pembelian</label>
@@ -283,13 +273,27 @@
                 </div>
 
                 {{-- Alert Saldo Kas Kurang (hanya jika pakai Kas Proyek) --}}
-                <div x-show="paymentSource === 'project_cash' && isBalanceInsufficient" class="mt-4 p-3 rounded-lg" style="background:#fff7ed;border:1.5px solid #fdba74;color:#9a3412;">
+                <div x-show="paymentSource === 'project_cash' && isBalanceInsufficient" class="mt-4 p-3.5 rounded-lg" style="background:#fff7ed;border:1.5px solid #fdba74;color:#9a3412;">
                     <div class="flex items-start gap-2.5">
                         <x-lucide-circle-alert class="text-amber-600 mt-0.5" style="font-size:18px;flex-shrink:0;" />
-                        <div>
-                            <strong style="font-size:13px;display:block;color:#9a3412;">Saldo Kas Proyek Saat Ini Kurang!</strong>
-                            <span style="font-size:12px;color:#7c2d12;line-height:1.4;display:block;margin-top:2px;">
-                                Total belanja (<span x-text="formatRupiah(grandTotal)"></span>) melebihi saldo kas tersedia (<span x-text="formatRupiah(currentBalance)"></span>). Jika belanja ini menggunakan uang pribadi mandor/staf, silakan ubah Sumber Dana di atas ke <strong>"Talangan Pribadi (Uang Sendiri)"</strong> agar saldo kas & top-up proyek <strong>tidak terpotong</strong>.
+                        <div class="w-full">
+                            <strong style="font-size:13px;display:block;color:#9a3412;">Saldo Kas Proyek Tidak Mencukupi — Nota Akan Disimpan Sebagai MENUNGGU SALDO</strong>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 my-2 p-2.5 rounded-md" style="background:#ffedd5;border:1px solid #fed7aa;font-size:12px;">
+                                <div>
+                                    <span style="color:#9a3412;display:block;font-size:11px;">Saldo Kas Tersedia:</span>
+                                    <strong style="color:#0f172a;" x-text="formatRupiah(currentBalance)"></strong>
+                                </div>
+                                <div>
+                                    <span style="color:#9a3412;display:block;font-size:11px;">Nominal Nota:</span>
+                                    <strong style="color:#0f172a;" x-text="formatRupiah(grandTotal)"></strong>
+                                </div>
+                                <div>
+                                    <span style="color:#9a3412;display:block;font-size:11px;">Kekurangan Saldo:</span>
+                                    <strong style="color:#dc2626;" x-text="formatRupiah(Math.max(0, grandTotal - currentBalance))"></strong>
+                                </div>
+                            </div>
+                            <span style="font-size:12px;color:#7c2d12;line-height:1.4;display:block;">
+                                Saldo kas proyek <strong>tidak akan menjadi negatif</strong> dan tidak dipotong sekarang. Nota tetap tersimpan dengan status <strong>MENUNGGU SALDO</strong> dan dapat diproses setelah dana kas mencukupi. (Atau ubah ke <strong>Talangan Pribadi</strong> jika ditalangi staf).
                             </span>
                         </div>
                     </div>
@@ -300,7 +304,7 @@
                 <a href="{{ route('purchase-receipts.index') }}" class="btn btn-light">Batal</a>
                 <button type="submit" id="submit_btn" class="btn btn-primary" style="padding:10px 24px;font-weight:700;">
                     <x-lucide-save class="me-1" />
-                    <span x-text="isBalanceInsufficient ? 'Simpan Nota (Catat Talangan)' : 'Simpan & Potong Saldo Kas'"></span>
+                    <span x-text="isBalanceInsufficient ? 'Simpan Nota (Menunggu Saldo)' : (paymentSource === 'personal_advance' ? 'Simpan Nota (Talangan Pribadi)' : 'Simpan & Potong Saldo Kas')"></span>
                 </button>
             </div>
         </form>

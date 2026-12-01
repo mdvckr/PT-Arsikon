@@ -71,43 +71,39 @@
     @endpush
 
     {{-- ==================== Header & Actions ==================== --}}
-    <div class="flex items-center justify-between mb-6 flex-wrap gap-4 border-b border-slate-200/80 dark:border-slate-800 pb-5">
-        <div class="flex items-center gap-3.5">
-            <div class="w-11 h-11 rounded-2xl bg-orange-500/10 text-orange-600 flex items-center justify-center border border-orange-500/20 shadow-2xs">
-                <x-lucide-wallet-cards class="w-5 h-5" />
-            </div>
-            <div>
-                @if($isRoleAdminPOProyek)
-                    <h2 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-                        Saldo Kas Operasional Proyek
-                    </h2>
-                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        Pengelolaan saldo kas harian proyek, riwayat mutasi nota belanja lapangan, dan pengajuan kas ke PO Pusat.
-                    </p>
-                @else
-                    <h2 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-                        Keuangan &amp; Kas Operasional Proyek
-                    </h2>
-                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        Pusat kendali likuiditas lapangan, persetujuan permohonan saldo kas proyek, dan audit pembayaran faktur vendor.
-                    </p>
-                @endif
-            </div>
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5 pb-4 border-b border-slate-200">
+        <div>
+            @if($isRoleAdminPOProyek)
+                <h1 class="text-xl font-bold text-slate-900 tracking-tight m-0">
+                    Saldo Kas Operasional Proyek
+                </h1>
+                <p class="text-xs text-slate-500 mt-1 m-0">
+                    Pengelolaan saldo kas harian proyek, riwayat mutasi nota belanja lapangan, dan pengajuan kas ke PO Pusat.
+                </p>
+            @else
+                <h1 class="text-xl font-bold text-slate-900 tracking-tight m-0">
+                    Keuangan &amp; Kas Operasional Proyek
+                </h1>
+                <p class="text-xs text-slate-500 mt-1 m-0">
+                    Pemantauan saldo kas operasional proyek, pengajuan persetujuan kas, dan riwayat transaksi pembayaran.
+                </p>
+            @endif
         </div>
 
         @if(!$isRoleAdminPOProyek)
-        <div class="flex items-center gap-2 flex-wrap">
-            <a href="{{ route('payments.balance-requests.index') }}" 
-               class="px-3.5 py-2 rounded-xl text-xs font-bold border transition shadow-2xs inline-flex items-center gap-2 {{ $pendingBalanceRequestsCount > 0 ? 'bg-amber-500 hover:bg-amber-600 text-white border-amber-600 shadow-amber-500/20' : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50' }}">
-                <x-lucide-inbox class="w-4 h-4" />
+        <div class="flex items-center gap-2 flex-wrap shrink-0">
+            <a href="{{ route('payments.balance-requests.index') }}"
+               class="h-9 px-3.5 rounded-lg text-xs font-semibold border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 inline-flex items-center gap-2 no-underline transition">
+                <x-lucide-inbox class="w-3.5 h-3.5 text-slate-500" />
                 <span>Permintaan Saldo</span>
                 @if($pendingBalanceRequestsCount > 0)
-                    <span class="bg-rose-600 text-white text-[10.5px] px-2 py-0.5 rounded-full font-black ml-0.5 animate-bounce">{{ $pendingBalanceRequestsCount }}</span>
+                    <span class="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-200 tabular-nums">{{ $pendingBalanceRequestsCount }}</span>
                 @endif
             </a>
-            @if(auth()->user()->hasAnyRole(['Admin Pengadaan', 'Admin Pengadaan', 'Super Admin']))
-            <button type="button" onclick="openTopupModal()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white transition shadow-2xs inline-flex items-center gap-2">
-                <x-lucide-circle-plus class="w-4 h-4 text-emerald-400" />
+            @if(auth()->user()->hasAnyRole(['Admin Pengadaan', 'Super Admin']))
+            <button type="button" onclick="openTopupModal()"
+                    class="h-9 px-4 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white inline-flex items-center gap-1.5 border-0 cursor-pointer transition">
+                <x-lucide-plus class="w-3.5 h-3.5" />
                 <span>Top-Up Saldo</span>
             </button>
             @endif
@@ -361,479 +357,326 @@
         </div>
 
     @else
-        {{-- ==================== KHUSUS ADMIN PUSAT, OWNER, Admin Pengadaan: MANAJEMEN PEMBAYARAN PO ==================== --}}
-
-        {{-- Bento Grid: Treasury Vault & Operational Dispatch Station --}}
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-6">
-            {{-- Left Bento: Master Petty Cash Vault & Multi-Project Matrix (lg:col-span-7) --}}
-            <div class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-5 sm:p-6 shadow-2xs flex flex-col justify-between space-y-4">
-                <div>
-                    <div class="flex items-center justify-between gap-3 mb-2 flex-wrap">
-                        <div class="flex items-center gap-2">
-                            <span class="text-[10.5px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">
-                                TOTAL KAS OPERASIONAL LAPANGAN
-                            </span>
-                        </div>
-                        <span class="text-[10px] font-mono font-bold text-slate-400 dark:text-slate-500 bg-slate-50 dark:bg-slate-800 px-2 py-0.5 rounded border border-slate-200/60 dark:border-slate-700">
-                            PETTY CASH VAULT
-                        </span>
-                    </div>
-
-                    <div class="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white font-mono tracking-tight tabular-nums">
-                        Rp {{ number_format($metrics['total_operational_balance'] ?? 0, 0, ',', '.') }}
-                    </div>
-
-                    <div class="text-xs text-slate-500 dark:text-slate-400 mt-2 flex items-center gap-2 flex-wrap">
-                        <span class="font-medium text-slate-700 dark:text-slate-300">
-                            Total saldo aktif siap pakai di seluruh proyek
-                        </span>
-                        <span class="text-slate-300 dark:text-slate-700">&bull;</span>
-                        <span class="text-emerald-700 dark:text-emerald-400 font-semibold font-mono">
-                            ⚡ {{ $metrics['instant_count'] ?? 0 }}x Instan Berhasil (Rp {{ number_format($metrics['instant_verified_amount'] ?? 0, 0, ',', '.') }})
-                        </span>
-                    </div>
-                </div>
-
-                {{-- Embedded Project Pockets Grid --}}
-                @if($projects && $projects->count() > 0)
-                <div class="pt-3 border-t border-slate-100 dark:border-slate-800/80">
-                    <div class="text-[10.5px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-2 flex items-center justify-between">
-                        <span class="flex items-center gap-1.5"><x-lucide-building-2 class="w-3.5 h-3.5" /> Saldo Khusus per Proyek</span>
-                        <span class="font-mono text-[10px] text-slate-400">{{ $projects->count() }} Proyek Terdaftar</span>
-                    </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-36 overflow-y-auto pr-1 scrollbar-thin">
-                        @foreach($projects as $prj)
-                        <div class="bg-slate-50/80 dark:bg-slate-800/50 rounded-xl border border-slate-200/70 dark:border-slate-700/60 p-2.5 flex items-center justify-between gap-2 hover:bg-slate-100/80 transition-colors">
-                            <div class="overflow-hidden min-w-0">
-                                <div class="font-bold text-slate-800 dark:text-slate-200 text-xs truncate" title="{{ $prj->name }}">
-                                    {{ $prj->name }}
-                                </div>
-                                <div class="text-[10px] font-mono text-slate-400">{{ $prj->code ?? 'PRJ' }}</div>
-                            </div>
-                            <div class="text-right shrink-0">
-                                <div class="font-mono font-bold text-slate-900 dark:text-white text-xs tabular-nums">
-                                    Rp {{ number_format($prj->operational_balance, 0, ',', '.') }}
-                                </div>
-                                @if(auth()->user()->hasAnyRole(['Admin Pengadaan', 'Admin Pengadaan', 'Super Admin']))
-                                <button type="button" onclick="openTopupModal({{ $prj->id }}, '{{ addslashes($prj->name) }}')" class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline">
-                                    + Top-up
-                                </button>
-                                @endif
-                            </div>
-                        </div>
-                        @endforeach
-                    </div>
-                </div>
-                @endif
-
-                {{-- Action Bar under Vault --}}
-                <div class="pt-2 flex items-center gap-2 flex-wrap">
-                    @if(auth()->user()->hasAnyRole(['Admin Pengadaan', 'Admin Pengadaan', 'Super Admin']))
-                    <button type="button" onclick="openTopupModal()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white transition shadow-2xs inline-flex items-center gap-1.5">
-                        <x-lucide-circle-plus class="w-3.5 h-3.5 text-emerald-400" />
-                        <span>Top-Up Saldo Langsung</span>
-                    </button>
-                    @endif
-                    <button type="button" onclick="openBalanceHistoryModal()" class="px-3 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 transition shadow-2xs inline-flex items-center gap-1.5">
-                        <x-lucide-history class="w-3.5 h-3.5 text-slate-400" />
-                        <span>Riwayat Mutasi Saldo</span>
-                    </button>
-                </div>
-            </div>
-
-            {{-- Right Bento: Attention & Operational Dispatch Station (lg:col-span-5) --}}
-            <div class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl border p-5 sm:p-6 shadow-2xs flex flex-col justify-between {{ ($pendingBalanceRequestsCount ?? 0) > 0 ? 'border-amber-300 dark:border-amber-800/80 bg-gradient-to-br from-amber-500/[0.05] via-white to-amber-500/[0.02] dark:from-amber-950/20 dark:via-slate-900 dark:to-transparent' : 'border-slate-200/90 dark:border-slate-800' }}">
-                <div>
-                    <div class="flex items-center justify-between gap-2 mb-3">
-                        @if(($pendingBalanceRequestsCount ?? 0) > 0)
-                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300 border border-rose-200 dark:border-rose-800 uppercase tracking-wider animate-pulse">
-                                <span class="w-1.5 h-1.5 rounded-full bg-rose-600"></span>
-                                Menunggu PO Pusat
-                            </span>
-                        @else
-                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 uppercase tracking-wider">
-                                <x-lucide-circle-check class="w-3 h-3" />
-                                Saldo Terkendali
-                            </span>
-                        @endif
-
-                        <a href="{{ route('payments.balance-requests.index') }}" class="text-[11px] font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 inline-flex items-center gap-1 transition">
-                            <span>Buka Halaman</span>
-                            <x-lucide-external-link class="w-3 h-3" />
-                        </a>
-                    </div>
-
+        {{-- ==================== KHUSUS ADMIN PUSAT, OWNER, Admin Pengadaan: TREASURY & MANAJEMEN PEMBAYARAN ==================== --}}
+        <div class="space-y-4">
+            {{-- 1. Panel Permintaan Persetujuan (Ringkas, Tanpa Ruang Kosong Berlebihan) --}}
+            <div class="bg-white rounded-xl border {{ ($pendingBalanceRequestsCount ?? 0) > 0 ? 'border-amber-300' : 'border-slate-200' }} px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div class="flex items-start sm:items-center gap-3">
                     @if(($pendingBalanceRequestsCount ?? 0) > 0)
-                        <h4 class="text-sm font-extrabold text-slate-900 dark:text-white uppercase tracking-tight leading-snug">
-                            Ada {{ $pendingBalanceRequestsCount }} Pengajuan Kas Saldo Proyek Menunggu Persetujuan
-                        </h4>
-                        <p class="text-xs text-slate-600 dark:text-slate-300 mt-2 leading-relaxed">
-                            Admin Pengadaan Proyek di lapangan telah mengajukan kebutuhan dana belanja nota harian. Sebagai Manager/Bank kas pengadaan, persetujuan Anda bersifat final dan langsung menambah saldo operasional proyek.
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 shrink-0">
+                            {{ $pendingBalanceRequestsCount }} Menunggu Persetujuan
+                        </span>
+                        <p class="text-xs text-slate-700 m-0">
+                            Terdapat <strong>{{ $pendingBalanceRequestsCount }} pengajuan kas proyek</strong> menunggu tinjauan dan persetujuan Admin Pengadaan Pusat.
                         </p>
                     @else
-                        <h4 class="text-sm font-bold text-slate-900 dark:text-white leading-snug">
-                            Semua Pengajuan Kas Selesai Diproses
-                        </h4>
-                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
-                            Tidak ada permohonan saldo kas yang tertunda. Riwayat dan dokumen pengajuan terdahulu dapat ditinjau kapan saja melalui rekapitulasi mingguan.
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                            Saldo Terkendali
+                        </span>
+                        <p class="text-xs text-slate-500 m-0">
+                            Semua pengajuan kas operasional proyek sudah selesai diproses.
                         </p>
                     @endif
                 </div>
 
-                <div class="pt-4 border-t border-slate-100 dark:border-slate-800/80 mt-4">
-                    <a href="{{ route('payments.balance-requests.index') }}" 
-                       class="w-full py-2.5 px-4 rounded-xl text-xs font-bold transition shadow-2xs flex items-center justify-between {{ ($pendingBalanceRequestsCount ?? 0) > 0 ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200' }}">
-                        <span class="inline-flex items-center gap-2">
-                            <x-lucide-inbox class="w-4 h-4" />
-                            <span>{{ ($pendingBalanceRequestsCount ?? 0) > 0 ? 'Tinjau & Setujui Permintaan Kas (' . $pendingBalanceRequestsCount . ')' : 'Lihat Rekapitulasi Pengajuan Kas' }}</span>
+                <a href="{{ route('payments.balance-requests.index') }}"
+                   class="h-8 px-3.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 no-underline shrink-0 transition">
+                    <span>{{ ($pendingBalanceRequestsCount ?? 0) > 0 ? 'Tinjau Permintaan Kas' : 'Lihat Permintaan Saldo' }}</span>
+                    <x-lucide-arrow-right class="w-3.5 h-3.5 text-slate-400" />
+                </a>
+            </div>
+
+            {{-- 2. Ringkasan Total Kas Operasional & Saldo per Proyek --}}
+            <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                {{-- Bagian Atas: Total Kas Operasional + Aksi Sekunder Riwayat Mutasi --}}
+                <div class="px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-200">
+                    <div>
+                        <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
+                            Total Kas Operasional Lapangan
                         </span>
-                        <x-lucide-arrow-right class="w-4 h-4" />
-                    </a>
-                </div>
-            </div>
-        </div>
+                        <div class="text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums mt-1">
+                            Rp {{ number_format($metrics['total_operational_balance'] ?? 0, 0, ',', '.') }}
+                        </div>
+                        <p class="text-xs text-slate-500 mt-1 mb-0">
+                            Total saldo aktif siap pakai di seluruh proyek &bull; {{ $metrics['instant_count'] ?? 0 }} transaksi instan terverifikasi (Rp {{ number_format($metrics['instant_verified_amount'] ?? 0, 0, ',', '.') }})
+                        </p>
+                    </div>
 
-    {{-- ==================== Data Table Card ==================== --}}
-    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs overflow-hidden mb-6">
-        <div class="p-4 sm:px-6 border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60 flex items-center justify-between flex-wrap gap-3">
-            <div class="flex items-center gap-2.5 flex-wrap">
-                <div class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center justify-center border border-slate-200/80 dark:border-slate-700 shadow-2xs">
-                    <x-lucide-receipt class="w-4 h-4" />
+                    <div class="shrink-0">
+                        <button type="button" onclick="openBalanceHistoryModal()"
+                                class="h-9 px-3.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition">
+                            <x-lucide-history class="w-3.5 h-3.5 text-slate-500" />
+                            <span>Riwayat Mutasi Saldo</span>
+                        </button>
+                    </div>
                 </div>
-                <span class="text-sm font-bold text-slate-900 dark:text-white">Daftar Transaksi Pembayaran</span>
-                <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                    {{ $payments->total() }} Data
-                </span>
 
-                {{-- Global Expand / Collapse All Buttons (Only when data exists) --}}
-                @if($payments->total() > 0)
-                <div class="inline-flex items-center gap-1.5 ml-2">
-                    <button type="button" onclick="toggleAllPoGroups(true)" class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition inline-flex items-center gap-1 shadow-2xs" title="Buka semua riwayat pembayaran">
-                        <x-lucide-chevrons-down class="w-3.5 h-3.5 text-slate-400" /> Buka Semua
-                    </button>
-                    <button type="button" onclick="toggleAllPoGroups(false)" class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] font-semibold text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-700 transition inline-flex items-center gap-1 shadow-2xs" title="Tutup semua riwayat pembayaran">
-                        <x-lucide-chevrons-up class="w-3.5 h-3.5 text-slate-400" /> Tutup Semua
-                    </button>
+                {{-- Bagian Bawah: Daftar Saldo Khusus per Proyek --}}
+                @if($projects && $projects->count() > 0)
+                <div>
+                    <div class="px-5 py-2.5 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                        <span>Saldo Khusus per Proyek</span>
+                        <span>{{ $projects->count() }} Proyek Terdaftar</span>
+                    </div>
+
+                    <div class="max-h-60 overflow-y-auto divide-y divide-slate-100">
+                        @foreach($projects as $prj)
+                        <div class="px-5 py-2.5 flex items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors text-xs">
+                            <div class="min-w-0">
+                                <span class="font-semibold text-slate-900">{{ $prj->name }}</span>
+                                <span class="text-[11px] font-mono text-slate-400 ml-2">{{ $prj->code ?? 'PRJ' }}</span>
+                            </div>
+
+                            <div class="flex items-center gap-4 shrink-0">
+                                <span class="font-semibold tabular-nums {{ (float)$prj->operational_balance > 0 ? 'text-emerald-700' : 'text-slate-900' }}">
+                                    Rp {{ number_format($prj->operational_balance, 0, ',', '.') }}
+                                </span>
+                            </div>
+                        </div>
+                        @endforeach
+                    </div>
                 </div>
                 @endif
             </div>
-            <div class="flex items-center gap-3">
-                <form method="GET" action="{{ route('payments.index') }}" class="m-0 relative">
-                    <x-lucide-search class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nomor pembayaran, PO, supplier..." 
-                           class="text-xs h-8 pl-8 pr-7 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 w-44 sm:w-64 focus:ring-2 focus:ring-slate-400/20 shadow-2xs">
-                    @if(request('search'))
-                    <a href="{{ route('payments.index') }}" class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition" title="Hapus pencarian">
-                        <x-lucide-x class="w-3.5 h-3.5" />
-                    </a>
+
+            {{-- 3. Daftar Transaksi Pembayaran --}}
+            <div class="bg-white rounded-xl border border-slate-200 overflow-hidden mb-6">
+                <div class="px-5 py-3.5 border-b border-slate-200 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                    <div class="flex items-center gap-2.5 flex-wrap">
+                        <h2 class="text-sm font-bold text-slate-900 m-0">Daftar Transaksi Pembayaran</h2>
+                        <span class="text-xs text-slate-500">&bull; {{ $payments->total() }} Data</span>
+
+                    </div>
+
+                    @if($payments->total() > 0)
+                    <div class="flex items-center gap-2.5">
+                        <span class="text-xs text-slate-400 whitespace-nowrap">
+                            Hal {{ $payments->currentPage() }}/{{ max(1, $payments->lastPage()) }}
+                        </span>
+                    </div>
                     @endif
-                </form>
-                @if($payments->total() > 0)
-                <div class="text-xs text-slate-400 font-medium whitespace-nowrap hidden sm:block">
-                    Hal <strong class="text-slate-700 dark:text-slate-300">{{ $payments->currentPage() }}</strong>/{{ max(1, $payments->lastPage()) }}
                 </div>
-                @endif
-            </div>
-        </div>
 
-        <div class="table-wrap" style="overflow-x:auto;-webkit-overflow-scrolling:touch;">
-             <table class="payment-table">
-                <thead>
-                    <tr>
-                        <th style="width:40px;text-align:center;">#</th>
-                        <th style="min-width:180px;">No. Pembayaran & Tipe</th>
-                        <th style="min-width:140px;">Tahapan (Termin)</th>
-                        <th style="min-width:150px;">Proyek / Gudang</th>
-                        <th style="min-width:140px;">Metode & Rekening</th>
-                        <th style="min-width:150px;text-align:right;">Nominal Bayar</th>
-                        <th style="min-width:115px;text-align:center;">Tgl Bayar</th>
-                        <th style="min-width:130px;text-align:center;">Status</th>
-                        <th style="width:90px;text-align:center;">Aksi</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @php
-                        $groupedPayments = $payments->getCollection()->groupBy(function($item) {
-                            return $item->purchase_order_id ?? 0;
-                        });
-                        $rowCounter = 0;
-                    @endphp
+                <div class="overflow-x-auto">
+                    <table class="payment-table">
+                        <thead>
+                            <tr>
+                                <th style="width:40px;text-align:center;">#</th>
+                                <th style="min-width:190px;">No. Pembayaran &amp; Tipe</th>
+                                <th style="min-width:130px;">Tahapan (Termin)</th>
+                                <th style="min-width:160px;">Proyek / Gudang</th>
+                                <th style="min-width:150px;">Metode &amp; Rekening</th>
+                                <th style="min-width:140px;text-align:right;">Nominal Bayar</th>
+                                <th style="min-width:110px;text-align:center;">Tgl Bayar</th>
+                                <th style="min-width:130px;text-align:center;">Status</th>
+                                <th style="width:85px;text-align:center;">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @php
+                                $groupedPayments = $payments->getCollection()->groupBy(function($item) {
+                                    return $item->purchase_order_id ?? 0;
+                                });
+                                $rowCounter = 0;
+                            @endphp
 
-                    @forelse($groupedPayments as $poId => $poItems)
-                        @php
-                            $firstItem = $poItems->first();
-                            $po = $firstItem->purchaseOrder;
-                            $poTotal = (float) ($po?->total_amount ?? 0);
-                            $poPaidVerified = (float) $poItems->where('status', 'verified')->sum('amount');
-                            $poPaidPending = (float) $poItems->where('status', 'pending')->sum('amount');
-                            $isPoLunas = ($poTotal > 0 && $poPaidVerified >= $poTotal);
-                        @endphp
+                            @forelse($groupedPayments as $poId => $poItems)
+                                @php
+                                    $firstItem = $poItems->first();
+                                    $po = $firstItem->purchaseOrder;
+                                    $poTotal = (float) ($po?->total_amount ?? 0);
+                                    $poPaidVerified = (float) $poItems->where('status', 'verified')->sum('amount');
+                                    $poPaidPending = (float) $poItems->where('status', 'pending')->sum('amount');
+                                    $isPoLunas = ($poTotal > 0 && $poPaidVerified >= $poTotal);
+                                @endphp
 
-                        {{-- Group Header Row per Purchase Order (Clickable to Collapse/Expand) --}}
-                        <tr class="po-group-header" 
-                            data-group-id="{{ $poId }}" 
-                            onclick="togglePoGroup('{{ $poId }}', this)" 
-                            title="Klik untuk membuka/menutup riwayat pembayaran PO ini"
-                            style="background:#f1f5f9;border-top:2px solid #cbd5e1;border-bottom:1.5px solid #cbd5e1;">
-                            <td colspan="9" style="padding:10px 14px;">
-                                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-                                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                                        {{-- Toggle Icon Indicator --}}
-                                        <span class="group-toggle-btn" style="width:26px;height:26px;border-radius:6px;background:#ffffff;border:1px solid #cbd5e1;display:inline-flex;align-items:center;justify-content:center;color:#334155;font-size:11px;box-shadow:0 1px 2px rgba(0,0,0,0.04);">
-                                            <x-lucide-chevron-down class="group-toggle-icon" id="icon-group-{{ $poId }}" />
-                                        </span>
+                                {{-- Group Header Row --}}
+                                <tr class="po-group-header"
+                                    data-group-id="{{ $poId }}"
+                                    onclick="togglePoGroup('{{ $poId }}', this)"
+                                    title="Klik untuk membuka/menutup riwayat pembayaran"
+                                    style="background:#f8fafc;border-top:1px solid #e2e8f0;border-bottom:1px solid #e2e8f0;">
+                                    <td colspan="9" style="padding:10px 16px;">
+                                        <div class="flex flex-wrap items-center justify-between gap-2.5">
+                                            <div class="flex items-center gap-2.5 flex-wrap">
+                                                <x-lucide-chevron-down class="group-toggle-icon w-4 h-4 text-slate-400" id="icon-group-{{ $poId }}" />
+                                                @if($po)
+                                                    <a href="{{ route('purchase-orders.show', $po) }}" onclick="event.stopPropagation()"
+                                                       class="font-mono font-bold text-xs text-slate-900 hover:underline no-underline">
+                                                        {{ $po->po_number }}
+                                                    </a>
+                                                    <span class="text-xs font-medium text-slate-700">{{ $po->supplier?->name ?? '-' }}</span>
+                                                    <span class="text-xs text-slate-500">
+                                                        (Nilai PO: <strong class="tabular-nums text-slate-700">Rp {{ number_format($poTotal, 0, ',', '.') }}</strong>)
+                                                    </span>
+                                                @else
+                                                    <span class="text-xs font-bold text-slate-800">Pengajuan Kas Lapangan</span>
+                                                @endif
+                                            </div>
 
-                                        @if($po)
-                                            <a href="{{ route('purchase-orders.show', $po) }}" onclick="event.stopPropagation()" style="text-decoration:none;" title="Lihat Detail PO">
-                                                <span class="badge" style="background:#2563eb;color:#ffffff;font-size:12px;font-weight:700;padding:5px 9px;border-radius:6px;display:inline-flex;align-items:center;gap:5px;">
-                                                    <x-lucide-receipt /> {{ $po->po_number }}
+                                            <div class="flex items-center gap-3 flex-wrap text-xs">
+                                                <span class="text-slate-600">
+                                                    Terverifikasi: <strong class="text-slate-900 tabular-nums">Rp {{ number_format($poPaidVerified, 0, ',', '.') }}</strong>
+                                                    @if($poPaidPending > 0)
+                                                        <span class="text-slate-400">(+Pending Rp {{ number_format($poPaidPending, 0, ',', '.') }})</span>
+                                                    @endif
                                                 </span>
-                                            </a>
-                                            <span style="font-size:13px;font-weight:700;color:#0f172a;">
-                                                <x-lucide-truck class="text-muted me-1" /> {{ $po->supplier?->name ?? '-' }}
-                                            </span>
-                                            <span class="text-muted" style="font-size:12px;">
-                                                (Total Nilai PO: <strong>Rp {{ number_format($poTotal, 0, ',', '.') }}</strong>)
-                                            </span>
-                                        @else
-                                            <span class="badge" style="background:#64748b;color:#ffffff;font-size:12px;font-weight:700;padding:5px 9px;border-radius:6px;">
-                                                <x-lucide-receipt /> Pembayaran Mandiri / Tanpa PO
-                                            </span>
-                                        @endif
-                                    </div>
+                                                <span class="text-slate-400">&bull;</span>
+                                                <span class="text-slate-500">{{ $poItems->count() }} Transaksi</span>
+                                                @if($isPoLunas)
+                                                    <span class="px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">Lunas</span>
+                                                @endif
+                                                <span class="text-[11px] text-slate-400" id="text-group-{{ $poId }}">Tutup</span>
+                                            </div>
+                                        </div>
+                                    </td>
+                                </tr>
 
-                                    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-                                        <div style="font-size:12px;color:#334155;">
-                                            Total Terverifikasi: <strong style="color:#059669;">Rp {{ number_format($poPaidVerified, 0, ',', '.') }}</strong>
-                                            @if($poPaidPending > 0)
-                                                <span class="text-muted ms-1">(+ Pending: Rp {{ number_format($poPaidPending, 0, ',', '.') }})</span>
+                                {{-- Child Payment Rows --}}
+                                @foreach($poItems->sortBy('id') as $terminIndex => $p)
+                                @php
+                                    $rowCounter++;
+                                    $terminNumber = $terminIndex + 1;
+                                @endphp
+                                <tr class="po-child-row po-child-{{ $poId }}" style="background:#ffffff;">
+                                    <td class="text-center text-slate-400 font-mono text-xs">{{ $rowCounter }}</td>
+
+                                    <td>
+                                        <div class="flex items-center gap-2 flex-wrap">
+                                            <a href="{{ route('payments.show', $p) }}" class="font-mono font-semibold text-slate-900 hover:underline no-underline">
+                                                {{ $p->payment_number }}
+                                            </a>
+                                            <span class="px-1.5 py-0.5 rounded text-[10.5px] font-medium border {{ $p->isInstant() ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200' }}">
+                                                {{ $p->isInstant() ? 'Instan' : 'PO Reguler' }}
+                                            </span>
+                                        </div>
+                                        <div class="text-[11px] text-slate-400 mt-0.5">
+                                            {{ $p->creator?->name ?? 'Sistem' }}
+                                            @if($p->notes)
+                                                &bull; {{ Str::limit($p->notes, 34) }}
                                             @endif
                                         </div>
+                                    </td>
 
-                                        <span class="badge" style="background:#eff6ff;color:#1d4ed8;font-size:11px;font-weight:700;border:1px solid #bfdbfe;padding:4px 8px;">
-                                            <x-lucide-layers class="me-1" /> {{ $poItems->count() }}x Pembayaran
-                                        </span>
+                                    <td>
+                                        <span class="text-xs font-medium text-slate-700">Pembayaran ke-{{ $terminNumber }}</span>
+                                    </td>
 
-                                        @if($isPoLunas)
-                                            <span class="badge" style="background:#ecfdf5;color:#047857;font-size:11px;font-weight:700;border:1px solid #a7f3d0;padding:4px 8px;">
-                                                <x-lucide-check-check class="me-1" /> Tagihan Lunas
-                                            </span>
+                                    <td>
+                                        @php $proj = $p->project ?? $po?->project; @endphp
+                                        @if($proj)
+                                            <div class="font-medium text-slate-800">{{ $proj->name }}</div>
+                                            <div class="text-[11px] font-mono text-slate-400">{{ $proj->code ?? 'Proyek' }}</div>
+                                        @elseif($po?->deliveryWarehouse)
+                                            <div class="text-slate-700">{{ $po->deliveryWarehouse->name }}</div>
+                                        @else
+                                            <span class="text-slate-400">-</span>
                                         @endif
+                                    </td>
 
-                                        <span style="font-size:11.5px;color:#64748b;font-weight:600;display:inline-flex;align-items:center;gap:4px;background:#ffffff;padding:2px 8px;border-radius:4px;border:1px solid #e2e8f0;">
-                                            <span id="text-group-{{ $poId }}">Tutup</span>
-                                        </span>
-                                    </div>
-                                </div>
-                            </td>
-                        </tr>
+                                    <td>
+                                        @php
+                                            $method = strtolower($p->payment_method ?? 'bank_transfer');
+                                            $methodLabel = match($method) {
+                                                'cash' => 'Tunai / Cash',
+                                                'cheque' => 'Cek / Giro',
+                                                default => 'Bank Transfer'
+                                            };
+                                        @endphp
+                                        <div class="font-medium text-slate-700">{{ $methodLabel }}</div>
+                                        @if($p->bank_account)
+                                            <div class="text-[11px] text-slate-500">{{ $p->bank_account }}</div>
+                                        @endif
+                                        @if($p->reference_number)
+                                            <div class="text-[10.5px] text-slate-400 font-mono">Ref: {{ $p->reference_number }}</div>
+                                        @endif
+                                    </td>
 
-                        {{-- Child Payment Rows under this PO --}}
-                        @foreach($poItems->sortBy('id') as $terminIndex => $p)
-                        @php
-                            $rowCounter++;
-                            $terminNumber = $terminIndex + 1;
-                        @endphp
-                        <tr class="po-child-row po-child-{{ $poId }}" style="background:#ffffff;">
-                            {{-- 1. Index --}}
-                            <td style="text-align:center;color:#94a3b8;font-size:11.5px;">
-                                {{ $rowCounter }}
-                            </td>
+                                    <td class="text-right">
+                                        <div class="font-semibold text-slate-900 tabular-nums">
+                                            Rp {{ number_format($p->amount, 0, ',', '.') }}
+                                        </div>
+                                        @if($p->isInstant() && $p->balance_after !== null)
+                                            <div class="text-[10.5px] text-slate-400 tabular-nums mt-0.5">
+                                                Sisa: Rp {{ number_format($p->balance_after, 0, ',', '.') }}
+                                            </div>
+                                        @endif
+                                    </td>
 
-                            {{-- 2. No Pembayaran & Tipe --}}
-                            <td>
-                                <div style="display:flex;flex-direction:column;gap:3px;">
-                                    <div style="display:flex;align-items:center;gap:6px;">
-                                        <a href="{{ route('payments.show', $p) }}" style="font-size:13px;font-weight:700;color:#2563eb;text-decoration:none;display:inline-flex;align-items:center;gap:5px;">
-                                            <x-lucide-receipt class="text-primary" style="font-size:11px;" />
-                                            {{ $p->payment_number }}
-                                        </a>
+                                    <td class="text-center whitespace-nowrap">
+                                        @if($p->payment_date)
+                                            <div class="font-medium text-slate-700">{{ $p->payment_date->format('d/m/Y') }}</div>
+                                            <div class="text-[10.5px] text-slate-400">{{ $p->payment_date->diffForHumans() }}</div>
+                                        @else
+                                            <span class="text-slate-400">-</span>
+                                        @endif
+                                    </td>
 
-                                        @if($p->isInstant())
-                                            <span class="badge" style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px;">
-                                                <x-lucide-zap class="text-warning me-1" /> Instan (Kas Proyek)
+                                    <td class="text-center">
+                                        @if($p->status === 'verified')
+                                            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                Terverifikasi
+                                            </span>
+                                        @elseif($p->status === 'pending')
+                                            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-50 text-amber-800 border border-amber-200">
+                                                Menunggu Verifikasi
+                                            </span>
+                                        @elseif($p->status === 'rejected')
+                                            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-rose-50 text-rose-700 border border-rose-200">
+                                                Ditolak
                                             </span>
                                         @else
-                                            <span class="badge" style="background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px;">
-                                                <x-lucide-clock class="text-blue-500 me-1" /> PO Proyek (Reguler)
+                                            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200">
+                                                {{ $p->status_label }}
                                             </span>
                                         @endif
-                                    </div>
+                                    </td>
 
-                                    <span class="text-muted" style="font-size:10.5px;">
-                                        Oleh: <strong>{{ $p->creator?->name ?? 'Sistem' }}</strong>
-                                        @if($p->notes)
-                                            &bull; <span style="font-style:italic;">"{{ Str::limit($p->notes, 30) }}"</span>
-                                        @endif
-                                    </span>
-                                </div>
-                            </td>
-
-                            {{-- 3. Tahapan (Termin) --}}
-                            <td>
-                                <div style="display:flex;align-items:center;gap:6px;">
-                                    <span class="badge" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;font-size:11px;font-weight:700;">
-                                        ↳ Pembayaran ke-{{ $terminNumber }}
-                                    </span>
-                                </div>
-                            </td>
-
-                            {{-- 4. Proyek / Gudang --}}
-                            <td>
-                                @php
-                                    $proj = $p->project ?? $po?->project;
-                                @endphp
-                                @if($proj)
-                                    <div style="font-size:12px;font-weight:600;color:#0f172a;display:inline-flex;align-items:center;gap:5px;">
-                                        <x-lucide-building-2 class="text-primary" style="font-size:11px;" />
-                                        <span>{{ $proj->name }}</span>
-                                    </div>
-                                    <div style="font-size:10.5px;color:#64748b;">
-                                        {{ $proj->code ?? 'Proyek' }}
-                                    </div>
-                                @elseif($po?->deliveryWarehouse)
-                                    <div style="font-size:12px;color:#334155;">
-                                        <x-lucide-warehouse class="text-muted me-1" /> {{ $po->deliveryWarehouse->name }}
-                                    </div>
-                                @else
-                                    <span class="text-muted" style="font-size:11.5px;">-</span>
-                                @endif
-                            </td>
-
-                            {{-- 5. Metode & Rekening --}}
-                            <td>
-                                @php
-                                    $method = strtolower($p->payment_method ?? 'bank_transfer');
-                                    $methodLabel = match($method) {
-                                        'cash' => 'Tunai / Cash',
-                                        'cheque' => 'Cek / Giro',
-                                        default => 'Bank Transfer'
-                                    };
-                                    $methodIcon = match($method) {
-                                        'cash' => 'banknote',
-                                        'cheque' => 'file-text',
-                                        default => 'landmark'
-                                    };
-                                @endphp
-                                <div style="display:flex;flex-direction:column;gap:3px;">
-                                    <span class="badge" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;font-size:10.5px;font-weight:700;width:fit-content;display:inline-flex;align-items:center;gap:4px;">
-                                        <x-dynamic-component :component="'lucide-'.$methodIcon" style="width:11px;height:11px;" />
-                                        {{ $methodLabel }}
-                                    </span>
-                                    @if($p->bank_account)
-                                        <span style="font-size:11px;color:#64748b;font-weight:500;">
-                                            {{ $p->bank_account }}
-                                        </span>
-                                    @endif
-                                    @if($p->reference_number)
-                                        <span style="font-size:10.5px;color:#94a3b8;font-family:monospace;">
-                                            Ref: {{ $p->reference_number }}
-                                        </span>
-                                    @endif
-                                </div>
-                            </td>
-
-                            {{-- 6. Nominal Bayar --}}
-                            <td style="text-align:right;">
-                                <div style="font-size:14px;font-weight:800;color:#047857;letter-spacing:-0.2px;">
-                                    Rp {{ number_format($p->amount, 0, ',', '.') }}
-                                </div>
-                                @if($p->isInstant() && $p->balance_after !== null)
-                                    <div style="font-size:10px;color:#64748b;margin-top:1px;">
-                                        Sisa Saldo: Rp {{ number_format($p->balance_after, 0, ',', '.') }}
-                                    </div>
-                                @endif
-                            </td>
-
-                            {{-- 7. Tgl Bayar --}}
-                            <td style="text-align:center;font-size:12px;color:#334155;white-space:nowrap;">
-                                @if($p->payment_date)
-                                    <div style="font-weight:600;">{{ $p->payment_date->format('d/m/Y') }}</div>
-                                    <div class="text-muted" style="font-size:10px;">{{ $p->payment_date->diffForHumans() }}</div>
-                                @else
-                                    <span class="text-muted">-</span>
-                                @endif
-                            </td>
-
-                            {{-- 8. Status --}}
-                            <td style="text-align:center;">
-                                @if($p->status === 'verified')
-                                    <span class="payment-badge" style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;">
-                                        <x-lucide-circle-check /> Terverifikasi
-                                    </span>
-                                    @if($p->verified_at)
-                                    <div class="text-muted" style="font-size:9.5px;margin-top:2px;">
-                                        {{ $p->verified_at->format('d/m/y H:i') }}
-                                    </div>
-                                    @endif
-                                @elseif($p->status === 'pending')
-                                    <span class="payment-badge" style="background:#fffbeb;color:#b45309;border:1px solid #fde68a;">
-                                        <x-lucide-clock /> Menunggu Verifikasi
-                                    </span>
-                                @elseif($p->status === 'rejected')
-                                    <span class="payment-badge" style="background:#fef2f2;color:#dc2626;border:1px solid #fecaca;">
-                                        <x-lucide-circle-x /> Ditolak
-                                    </span>
-                                @else
-                                    <span class="payment-badge" style="background:#f1f5f9;color:#64748b;border:1px solid #cbd5e1;">
-                                        {{ $p->status_label }}
-                                    </span>
-                                @endif
-                            </td>
-
-                            {{-- 9. Aksi --}}
-                            <td style="text-align:center;">
-                                <a href="{{ route('payments.show', $p) }}" 
-                                   class="btn btn-sm btn-light border" 
-                                   style="font-size:11.5px;padding:5px 10px;border-radius:6px;color:#2563eb;background:#ffffff;font-weight:600;display:inline-flex;align-items:center;gap:4px;"
-                                   title="Lihat Detail Pembayaran">
-                                    <x-lucide-eye style="font-size:11px;" /> Detail
-                                </a>
-                            </td>
-                        </tr>
-                        @endforeach
-
-                    @empty
-                    <tr>
-                        <td colspan="9" class="py-14 px-4 text-center bg-white dark:bg-slate-900">
-                            <div class="max-w-md mx-auto space-y-3">
-                                <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 mx-auto flex items-center justify-center border border-slate-200/80 dark:border-slate-700 shadow-2xs">
-                                    <x-lucide-receipt class="w-6 h-6 text-slate-400" />
-                                </div>
-                                <div class="space-y-1">
-                                    <h4 class="text-sm font-bold text-slate-900 dark:text-white">
+                                    <td class="text-center">
+                                        <a href="{{ route('payments.show', $p) }}"
+                                           class="h-7 px-2.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium inline-flex items-center gap-1 no-underline transition"
+                                           title="Lihat Detail Pembayaran">
+                                            <x-lucide-eye class="w-3.5 h-3.5 text-slate-500" />
+                                            <span>Detail</span>
+                                        </a>
+                                    </td>
+                                </tr>
+                                @endforeach
+                            @empty
+                            <tr>
+                                <td colspan="9" class="py-12 px-4 text-center bg-white">
+                                    <x-lucide-receipt class="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                                    <h4 class="text-sm font-semibold text-slate-800 m-0">
                                         {{ request('search') ? 'Pembayaran Tidak Ditemukan' : 'Belum Ada Transaksi Pembayaran' }}
                                     </h4>
-                                    <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                                    <p class="text-xs text-slate-500 mt-1 mb-0">
                                         @if(request('search'))
                                             Tidak ditemukan data pembayaran yang cocok dengan kata kunci &ldquo;<strong>{{ request('search') }}</strong>&rdquo;.
                                         @else
-                                            Belum ada transaksi pembayaran yang dicatat. Seluruh riwayat pembayaran termin vendor Purchase Order (PO) maupun pencairan kas instan proyek akan tersusun rapi di sini.
+                                            Belum ada transaksi pembayaran yang dicatat.
                                         @endif
                                     </p>
-                                </div>
-                                @if(request('search'))
-                                <div class="pt-2 flex items-center justify-center">
-                                    <a href="{{ route('payments.index') }}" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 transition shadow-2xs">
-                                        <x-lucide-rotate-ccw class="w-3.5 h-3.5" /> Hapus Pencarian
-                                    </a>
-                                </div>
-                                @endif
-                            </div>
-                        </td>
-                    </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+                                    @if(request('search'))
+                                        <div class="mt-3">
+                                            <a href="{{ route('payments.index') }}" class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium inline-flex items-center gap-1.5 no-underline">
+                                                Hapus Pencarian
+                                            </a>
+                                        </div>
+                                    @endif
+                                </td>
+                            </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
 
-        {{-- Pagination --}}
-        @if($payments->hasPages())
-        <div class="p-4 border-t border-slate-100 dark:border-slate-800 flex justify-end">
-            {{ $payments->links() }}
+                @if($payments->hasPages())
+                <div class="px-5 py-3 border-t border-slate-200 flex justify-end">
+                    {{ $payments->links() }}
+                </div>
+                @endif
+            </div>
         </div>
-        @endif
-    </div>
     @endif
 
     {{-- ==================== MODAL 1: Input / Top-Up Saldo Admin Pengadaan ==================== --}}

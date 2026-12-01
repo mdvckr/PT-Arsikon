@@ -7,8 +7,12 @@ use App\Models\PurchaseOrder;
 use App\Models\Project;
 use App\Models\ProjectBalanceLog;
 use App\Models\ProjectBalanceRequest;
+use App\Rules\NoExecutableCode;
+use App\Services\NotificationHelper;
+use App\Services\SecureUploadService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class PaymentController extends Controller
 {
@@ -388,7 +392,9 @@ class PaymentController extends Controller
                 'notes'            => (!empty($validated['notes']) ? $validated['notes'] : 'Top-up saldo operasional kas proyek untuk Admin Pengadaan'),
             ]);
 
-            return $p;
+            PurchaseReceiptController::settleWaitingReceiptsForProject($p->id, auth()->id());
+
+            return $p->fresh();
         });
 
         $formattedAmount = number_format($validated['amount'], 0, ',', '.');
@@ -497,6 +503,14 @@ class PaymentController extends Controller
         });
 
         $formattedAmount = number_format($balanceRequest->amount, 0, ',', '.');
+        NotificationHelper::notifyPurchasingAdmins(
+            'Pengajuan Kas Lapangan Baru',
+            "Pengajuan #{$balanceRequest->request_number} sebesar Rp {$formattedAmount} untuk {$project->name} diajukan oleh {$user->name}.",
+            'approval_needed',
+            route('payments.balance-requests.show', $balanceRequest),
+            'approval'
+        );
+
         return back()->with('success', "Pengajuan Kas Lapangan #{$balanceRequest->request_number} sebesar Rp {$formattedAmount} untuk '{$project->name}' berhasil diajukan ke Kantor Pusat / Owner! Anda dapat mencetak dokumen pengajuannya.");
     }
 
@@ -584,7 +598,7 @@ class PaymentController extends Controller
             }
         }
 
-        $balanceRequest->load(['project', 'requester', 'approver', 'items']);
+        $balanceRequest->load(['project', 'requester', 'approver', 'transferProofUploader', 'payment', 'items']);
 
         return view('balance-requests.show', compact('balanceRequest', 'isRoleAdminPOProyek'));
     }
@@ -604,7 +618,7 @@ class PaymentController extends Controller
             }
         }
 
-        $balanceRequest->load(['project', 'requester', 'approver', 'items']);
+        $balanceRequest->load(['project', 'requester', 'approver', 'transferProofUploader', 'payment', 'items']);
 
         return view('balance-requests.print', compact('balanceRequest'));
     }
@@ -625,33 +639,42 @@ class PaymentController extends Controller
             'payment_method'   => 'nullable|string|in:cash,bank_transfer,other',
             'bank_account'     => 'nullable|string|max:100',
             'reference_number' => 'nullable|string|max:100',
-            'proof_file'       => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'proof_file'       => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'mimetypes:image/jpeg,image/png,application/pdf', 'max:5120', new NoExecutableCode()],
             'notes'            => 'nullable|string|max:500',
+        ], [
+            'proof_file.required' => 'Bukti transfer / pembayaran wajib diunggah sebelum menyelesaikan persetujuan pembayaran.',
+            'proof_file.mimes'    => 'Format bukti transfer harus berupa JPG, JPEG, PNG, atau PDF.',
+            'proof_file.max'      => 'Ukuran file bukti transfer maksimal 5MB.',
         ]);
 
-        $proofPath = null;
-        if ($request->hasFile('proof_file')) {
-            $proofPath = $request->file('proof_file')->store('payment_proofs', 'public');
-        }
+        SecureUploadService::validateSafeFile($request->file('proof_file'), 'image');
+        $proofPath = SecureUploadService::processAndStore($request->file('proof_file'), 'payment_proofs', 'private');
 
-        DB::transaction(function () use ($balanceRequest, $validated, $user, $proofPath) {
-            $project = Project::where('id', $balanceRequest->project_id)->lockForUpdate()->firstOrFail();
+        $settlementSummary = ['settled_count' => 0, 'settled_amount' => 0.0];
+
+        DB::transaction(function () use ($balanceRequest, $validated, $user, $proofPath, &$settlementSummary) {
+            $lockedRequest = ProjectBalanceRequest::where('id', $balanceRequest->id)->lockForUpdate()->firstOrFail();
+            if ($lockedRequest->status !== 'pending') {
+                throw new \DomainException('Permintaan saldo ini sudah diproses sebelumnya.');
+            }
+
+            $project = Project::where('id', $lockedRequest->project_id)->lockForUpdate()->firstOrFail();
             $before  = (float) $project->operational_balance;
-            $amount  = (float) $balanceRequest->amount;
+            $amount  = (float) $lockedRequest->amount;
             $after   = $before + $amount;
 
             $project->update(['operational_balance' => $after]);
 
-            $ref = (!empty($validated['reference_number'])) ? $validated['reference_number'] : "REQ-BAL-{$balanceRequest->id}";
-            $requesterName = $balanceRequest->requester?->name ?? 'Admin Pengadaan Proyek';
-            $noteText = (!empty($validated['notes'])) ? $validated['notes'] : $balanceRequest->purpose;
+            $ref = (!empty($validated['reference_number'])) ? $validated['reference_number'] : "REQ-BAL-{$lockedRequest->id}";
+            $requesterName = $lockedRequest->requester?->name ?? 'Admin Pengadaan Proyek';
+            $noteText = (!empty($validated['notes'])) ? $validated['notes'] : $lockedRequest->purpose;
 
             $paymentDate = !empty($validated['payment_date']) ? $validated['payment_date'] : now()->toDateString();
             $paymentMethod = !empty($validated['payment_method']) ? $validated['payment_method'] : 'bank_transfer';
             $bankAccount = $validated['bank_account'] ?? null;
 
             // Catat transaksi pembayaran kas operasional resmi
-            $paymentNumber = 'PAY-BAL-' . date('Ymd') . '-' . str_pad($balanceRequest->id, 4, '0', STR_PAD_LEFT);
+            $paymentNumber = 'PAY-BAL-' . date('Ymd') . '-' . str_pad($lockedRequest->id, 4, '0', STR_PAD_LEFT);
             $payment = Payment::create([
                 'payment_number'   => $paymentNumber,
                 'project_id'       => $project->id,
@@ -667,7 +690,7 @@ class PaymentController extends Controller
                 'bank_account'     => $bankAccount,
                 'reference_number' => $ref,
                 'proof_file'       => $proofPath,
-                'notes'            => "Pencairan Pengajuan Kas #{$balanceRequest->request_number}: " . $noteText,
+                'notes'            => "Pencairan Pengajuan Kas #{$lockedRequest->request_number}: " . $noteText,
                 'verified_at'      => now(),
             ]);
 
@@ -680,20 +703,132 @@ class PaymentController extends Controller
                 'balance_before'   => $before,
                 'balance_after'    => $after,
                 'reference_number' => $ref,
-                'notes'            => "Disetujui dari Pengajuan Kas #{$balanceRequest->request_number} oleh {$requesterName}: " . $noteText,
+                'notes'            => "Disetujui dari Pengajuan Kas #{$lockedRequest->request_number} oleh {$requesterName}: " . $noteText,
             ]);
 
-            $balanceRequest->update([
-                'status'           => 'approved',
-                'approved_by'      => $user->id,
-                'approved_at'      => now(),
-                'reference_number' => $ref,
-                'signer_approver'  => $balanceRequest->signer_approver ?: $user->name,
+            $lockedRequest->update([
+                'status'                     => 'approved',
+                'approved_by'                => $user->id,
+                'approved_at'                => now(),
+                'reference_number'           => $ref,
+                'transfer_proof_path'        => $proofPath,
+                'transfer_proof_uploaded_at' => now(),
+                'transfer_proof_uploaded_by' => $user->id,
+                'payment_id'                 => $payment->id,
+                'signer_approver'            => $lockedRequest->signer_approver ?: $user->name,
             ]);
+
+            $settlementSummary = PurchaseReceiptController::settleWaitingReceiptsForProject($project->id, $user->id);
         });
 
         $formattedAmount = number_format($balanceRequest->amount, 0, ',', '.');
-        return redirect()->route('payments.index')->with('success', "Pengajuan kas lapangan #{$balanceRequest->request_number} sebesar Rp {$formattedAmount} berhasil disetujui & dicairkan! Saldo proyek otomatis bertambah.");
+        if ($balanceRequest->requester) {
+            NotificationHelper::notifyUser(
+                $balanceRequest->requester,
+                'Pengajuan Kas Disetujui & Dibayar',
+                "Pengajuan #{$balanceRequest->request_number} sebesar Rp {$formattedAmount} telah disetujui dan bukti transfer telah diunggah oleh {$user->name}.",
+                'success',
+                route('project-balance-requests.show', $balanceRequest),
+                'approved'
+            );
+        }
+
+        $msg = "Pengajuan kas lapangan #{$balanceRequest->request_number} sebesar Rp {$formattedAmount} berhasil disetujui & dicairkan beserta bukti transfer! Saldo proyek otomatis bertambah.";
+        if ($settlementSummary['settled_count'] > 0) {
+            $settledFmt = number_format($settlementSummary['settled_amount'], 0, ',', '.');
+            $msg .= " ({$settlementSummary['settled_count']} nota Menunggu Saldo senilai Rp {$settledFmt} otomatis diproses menjadi TERCATAT.)";
+        }
+        return redirect()->route('payments.index')->with('success', $msg);
+    }
+
+    public function uploadBalanceRequestProof(Request $request, ProjectBalanceRequest $balanceRequest)
+    {
+        $user = auth()->user();
+        if (!$user->hasAnyRole(['Admin Pengadaan', 'Super Admin'])) {
+            abort(403, 'Hanya Admin Pengadaan Pusat yang berwenang mengunggah bukti transfer.');
+        }
+
+        if ($balanceRequest->status !== 'approved') {
+            return back()->with('error', 'Unggah bukti transfer susulan hanya tersedia untuk pengajuan yang sudah disetujui.');
+        }
+
+        if ($balanceRequest->has_transfer_proof) {
+            return back()->with('error', 'Bukti transfer untuk pengajuan ini sudah diunggah dan tidak dapat diganti.');
+        }
+
+        $request->validate([
+            'proof_file' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'mimetypes:image/jpeg,image/png,application/pdf', 'max:5120', new NoExecutableCode()],
+        ], [
+            'proof_file.required' => 'Silakan pilih file bukti transfer (JPG, JPEG, PNG, atau PDF).',
+        ]);
+
+        SecureUploadService::validateSafeFile($request->file('proof_file'), 'image');
+        $proofPath = SecureUploadService::processAndStore($request->file('proof_file'), 'payment_proofs', 'private');
+
+        DB::transaction(function () use ($balanceRequest, $user, $proofPath) {
+            $balanceRequest->update([
+                'transfer_proof_path'        => $proofPath,
+                'transfer_proof_uploaded_at' => now(),
+                'transfer_proof_uploaded_by' => $user->id,
+            ]);
+
+            if ($balanceRequest->payment_id) {
+                Payment::where('id', $balanceRequest->payment_id)->update(['proof_file' => $proofPath]);
+            }
+        });
+
+        return back()->with('success', 'Bukti transfer berhasil diunggah dan kini dapat dilihat oleh Admin Pengadaan Proyek.');
+    }
+
+    public function downloadBalanceRequestProof(Request $request, ProjectBalanceRequest $balanceRequest)
+    {
+        $user = auth()->user();
+        if (!$user) {
+            abort(403);
+        }
+
+        $isCentralOrManagement = $user->hasAnyRole(['Admin Pengadaan', 'Admin Pusat', 'Owner', 'Super Admin']);
+        $isRoleAdminPOProyek = $user->hasAnyRole(['Admin Pengadaan Proyek']) && !$isCentralOrManagement;
+
+        if (!$isCentralOrManagement && !$isRoleAdminPOProyek && $balanceRequest->requested_by !== $user->id) {
+            abort(403, 'Anda tidak memiliki hak akses untuk melihat bukti transfer ini.');
+        }
+
+        if ($isRoleAdminPOProyek) {
+            $userProjectIds = $user->warehouses()->whereNotNull('project_id')->pluck('project_id')->filter()->unique()->toArray();
+            if (!empty($userProjectIds) && !in_array($balanceRequest->project_id, $userProjectIds) && $balanceRequest->requested_by !== $user->id) {
+                abort(403, 'Anda tidak memiliki akses ke bukti transfer pengajuan kas proyek lain.');
+            }
+        }
+
+        $balanceRequest->loadMissing('payment');
+        $path = $balanceRequest->resolved_transfer_proof_path;
+        if (!$path || str_contains($path, '..')) {
+            abort(404, 'Bukti transfer tidak ditemukan.');
+        }
+
+        $disk = null;
+        foreach (['private', 'local', 'public'] as $d) {
+            if (Storage::disk($d)->exists($path)) {
+                $disk = Storage::disk($d);
+                break;
+            }
+        }
+
+        if (!$disk) {
+            abort(404, 'Berkas bukti transfer tidak ditemukan di server.');
+        }
+
+        $mimeType = $disk->mimeType($path) ?: 'application/octet-stream';
+        $disposition = $request->boolean('download') ? 'attachment' : 'inline';
+        $filename = 'Bukti-Transfer-' . ($balanceRequest->request_number ?: ('PKL-' . $balanceRequest->id)) . '.' . pathinfo($path, PATHINFO_EXTENSION);
+
+        return response($disk->get($path), 200, [
+            'Content-Type'           => $mimeType,
+            'Content-Disposition'    => $disposition . '; filename="' . $filename . '"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control'          => 'private, no-cache, must-revalidate',
+        ]);
     }
 
     public function rejectBalanceRequest(Request $request, ProjectBalanceRequest $balanceRequest)
@@ -717,6 +852,17 @@ class PaymentController extends Controller
             'approved_at'      => now(),
             'rejection_reason' => $validated['rejection_reason'],
         ]);
+
+        if ($balanceRequest->requester) {
+            NotificationHelper::notifyUser(
+                $balanceRequest->requester,
+                'Pengajuan Kas Ditolak',
+                "Pengajuan #{$balanceRequest->request_number} ditolak oleh {$user->name}. Alasan: {$validated['rejection_reason']}",
+                'warning',
+                route('project-balance-requests.show', $balanceRequest),
+                'rejected'
+            );
+        }
 
         return back()->with('success', "Permintaan saldo kas sebesar Rp " . number_format($balanceRequest->amount, 0, ',', '.') . " telah ditolak.");
     }

@@ -135,75 +135,121 @@
             </template>
         </header>
 
-        {{-- ==================== KPI STRIP — MATERIAL ==================== --}}
-        <section x-show="activeTab === 'material'" data-animate="tab-strip panel" class="mt-5 bg-white border border-[#e9e9e7] rounded-2xl grid grid-cols-2 md:grid-cols-4 divide-x divide-y md:divide-y-0 divide-[#efefef] overflow-hidden">
-            <div class="p-5">
-                <div class="flex items-start justify-between gap-2">
-                    <span class="text-[12px] text-gray-500">Total stok fisik</span>
-                    <span class="w-8 h-8 rounded-[9px] bg-[#e9efff] text-[#2f6df6] flex items-center justify-center flex-shrink-0"><x-lucide-package class="w-4 h-4" /></span>
+        {{-- ==================== KPI CARDS — MATERIAL ==================== --}}
+        <section x-show="activeTab === 'material'" data-animate="tab-strip panel" class="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            {{-- 1. Total Stok Fisik --}}
+            <div class="bg-white border border-[#E8E8E8] p-4 sm:p-5 min-h-[132px] flex flex-col justify-between" style="border-radius:14px;box-shadow:0 1px 2px rgba(23,36,58,0.04);">
+                <div>
+                    <div class="text-[13px] font-medium text-[#17243A]">Total Stok Fisik</div>
+                    <div class="text-[11.5px] text-[#8A8F98] mt-0.5">{{ $totalMatVariants }} SKU di {{ $categoriesData->count() }} divisi</div>
                 </div>
-                <div class="text-[26px] leading-none font-extrabold text-[#111111] tabular-nums mt-2">{{ number_format($totalMatStock, 0, ',', '.') }}</div>
-                <div class="text-[11px] text-gray-500 mt-2">{{ $totalMatVariants }} SKU di {{ $categoriesData->count() }} divisi</div>
+                <div class="flex items-end justify-between gap-3 mt-4">
+                    <div class="text-[26px] leading-none font-bold text-[#17243A] tabular-nums">{{ number_format($totalMatStock, 0, ',', '.') }}</div>
+                    <svg width="46" height="24" viewBox="0 0 46 24" fill="none" aria-hidden="true" class="shrink-0">
+                        <rect x="2" y="13" width="5" height="11" rx="1.5" fill="#FDE1CE" />
+                        <rect x="11" y="9" width="5" height="15" rx="1.5" fill="#F9B88E" />
+                        <rect x="20" y="11" width="5" height="13" rx="1.5" fill="#FDE1CE" />
+                        <rect x="29" y="5" width="5" height="19" rx="1.5" fill="#F36B16" />
+                        <rect x="38" y="2" width="5" height="22" rx="1.5" fill="#F36B16" />
+                    </svg>
+                </div>
             </div>
-            <div class="p-5">
-                <div class="flex items-start justify-between gap-2">
-                    <span class="text-[12px] text-gray-500">Aman</span>
-                    <span class="w-8 h-8 rounded-[9px] bg-[#e6f7ec] text-[#16a34a] flex items-center justify-center flex-shrink-0"><x-lucide-circle-check class="w-4 h-4" /></span>
+
+            {{-- 2. Stok Aman --}}
+            <div class="bg-white border border-[#E8E8E8] p-4 sm:p-5 min-h-[132px] flex flex-col justify-between" style="border-radius:14px;box-shadow:0 1px 2px rgba(23,36,58,0.04);">
+                <div>
+                    <div class="text-[13px] font-medium text-[#17243A]">Stok Aman</div>
+                    <div class="text-[11.5px] text-[#8A8F98] mt-0.5">{{ $amanPct }}% SKU dalam batas aman</div>
                 </div>
-                <div class="text-[26px] leading-none font-extrabold text-[#111111] tabular-nums mt-2">{{ $safeCount }}</div>
-                <div class="text-[11px] text-gray-500 mt-2">{{ $amanPct }}% dari SKU</div>
+                <div class="flex items-end justify-between gap-3 mt-4">
+                    <div class="text-[26px] leading-none font-bold text-[#17243A] tabular-nums">{{ $safeCount }}</div>
+                    <svg width="52" height="24" viewBox="0 0 52 24" fill="none" aria-hidden="true" class="shrink-0">
+                        <path d="M2 19L12 14L22 16L33 8L42 10L50 3" stroke="#F36B16" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                </div>
             </div>
-            <div class="p-5">
-                <div class="flex items-start justify-between gap-2">
-                    <span class="text-[12px] text-gray-500">Menipis</span>
-                    <span class="w-8 h-8 rounded-[9px] bg-[#fdf3dd] text-[#d97706] flex items-center justify-center flex-shrink-0"><x-lucide-triangle-alert class="w-4 h-4" /></span>
+
+            {{-- 3. Stok Menipis --}}
+            <div class="bg-white border border-[#E8E8E8] p-4 sm:p-5 min-h-[132px] flex flex-col justify-between" style="border-radius:14px;box-shadow:0 1px 2px rgba(23,36,58,0.04);">
+                <div>
+                    <div class="text-[13px] font-medium text-[#17243A]">Stok Menipis</div>
+                    <div class="text-[11.5px] text-[#8A8F98] mt-0.5">{{ $lowCount > 0 ? $lowCount . ' SKU di bawah batas min' : 'Semua di atas batas min' }}</div>
                 </div>
-                <div class="text-[26px] leading-none font-extrabold text-[#111111] tabular-nums mt-2">{{ $lowCount }}</div>
-                <div class="text-[11px] text-gray-500 mt-2">{{ $lowCount > 0 ? $lowCount . ' SKU di bawah batas min' : 'Semua di atas batas min' }}</div>
+                <div class="flex items-end justify-between gap-3 mt-4">
+                    <div class="text-[26px] leading-none font-bold text-[#17243A] tabular-nums">{{ $lowCount }}</div>
+                    <x-lucide-triangle-alert class="w-6 h-6 text-[#F36B16] shrink-0" />
+                </div>
             </div>
-            <div class="p-5">
-                <div class="flex items-start justify-between gap-2">
-                    <span class="text-[12px] text-gray-500">Kritis atau habis</span>
-                    <span class="w-8 h-8 rounded-[9px] bg-[#fdeaea] text-[#dc2626] flex items-center justify-center flex-shrink-0"><x-lucide-octagon-x class="w-4 h-4" /></span>
+
+            {{-- 4. Kritis atau Habis --}}
+            <div class="bg-white border border-[#E8E8E8] p-4 sm:p-5 min-h-[132px] flex flex-col justify-between" style="border-radius:14px;box-shadow:0 1px 2px rgba(23,36,58,0.04);">
+                <div>
+                    <div class="text-[13px] font-medium text-[#17243A]">Kritis atau Habis</div>
+                    <div class="text-[11.5px] text-[#8A8F98] mt-0.5">{{ $critCount > 0 ? $critCount . ' SKU perlu dipesan' : 'Tidak ada yang perlu dipesan' }}</div>
                 </div>
-                <div class="text-[26px] leading-none font-extrabold text-[#111111] tabular-nums mt-2">{{ $critCount }}</div>
-                <div class="text-[11px] text-gray-500 mt-2">{{ $critCount > 0 ? $critCount . ' SKU perlu dipesan' : 'Tidak ada yang perlu dipesan' }}</div>
+                <div class="flex items-end justify-between gap-3 mt-4">
+                    <div class="text-[26px] leading-none font-bold text-[#17243A] tabular-nums">{{ $critCount }}</div>
+                    <x-lucide-package-x class="w-6 h-6 text-[#DC5555] shrink-0" />
+                </div>
             </div>
         </section>
 
-        {{-- ==================== KPI STRIP — ALAT ==================== --}}
-        <section x-show="activeTab === 'alat'" x-cloak data-animate="tab-strip panel" class="mt-5 bg-white border border-[#e9e9e7] rounded-2xl grid grid-cols-2 md:grid-cols-4 divide-x divide-y md:divide-y-0 divide-[#efefef] overflow-hidden">
-            <div class="p-5">
-                <div class="flex items-start justify-between gap-2">
-                    <span class="text-[12px] text-gray-500">Total alat</span>
-                    <span class="w-8 h-8 rounded-[9px] bg-[#e9efff] text-[#2f6df6] flex items-center justify-center flex-shrink-0"><x-lucide-wrench class="w-4 h-4" /></span>
+        {{-- ==================== KPI CARDS — ALAT ==================== --}}
+        <section x-show="activeTab === 'alat'" x-cloak data-animate="tab-strip panel" class="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            {{-- 1. Total Alat --}}
+            <div class="bg-white border border-[#E8E8E8] p-4 sm:p-5 min-h-[132px] flex flex-col justify-between" style="border-radius:14px;box-shadow:0 1px 2px rgba(23,36,58,0.04);">
+                <div>
+                    <div class="text-[13px] font-medium text-[#17243A]">Total Alat</div>
+                    <div class="text-[11.5px] text-[#8A8F98] mt-0.5">{{ $totalToolsCount }} jenis alat terdata</div>
                 </div>
-                <div class="text-[26px] leading-none font-extrabold text-[#111111] tabular-nums mt-2">{{ number_format($totalToolStockTotal, 0, ',', '.') }}</div>
-                <div class="text-[11px] text-gray-500 mt-2">{{ $totalToolsCount }} jenis alat terdata</div>
+                <div class="flex items-end justify-between gap-3 mt-4">
+                    <div class="text-[26px] leading-none font-bold text-[#17243A] tabular-nums">{{ number_format($totalToolStockTotal, 0, ',', '.') }}</div>
+                    <svg width="46" height="24" viewBox="0 0 46 24" fill="none" aria-hidden="true" class="shrink-0">
+                        <rect x="2" y="13" width="5" height="11" rx="1.5" fill="#FDE1CE" />
+                        <rect x="11" y="9" width="5" height="15" rx="1.5" fill="#F9B88E" />
+                        <rect x="20" y="11" width="5" height="13" rx="1.5" fill="#FDE1CE" />
+                        <rect x="29" y="5" width="5" height="19" rx="1.5" fill="#F36B16" />
+                        <rect x="38" y="2" width="5" height="22" rx="1.5" fill="#F36B16" />
+                    </svg>
+                </div>
             </div>
-            <div class="p-5">
-                <div class="flex items-start justify-between gap-2">
-                    <span class="text-[12px] text-gray-500">Siap pakai</span>
-                    <span class="w-8 h-8 rounded-[9px] bg-[#e6f7ec] text-[#16a34a] flex items-center justify-center flex-shrink-0"><x-lucide-circle-check class="w-4 h-4" /></span>
+
+            {{-- 2. Siap Pakai --}}
+            <div class="bg-white border border-[#E8E8E8] p-4 sm:p-5 min-h-[132px] flex flex-col justify-between" style="border-radius:14px;box-shadow:0 1px 2px rgba(23,36,58,0.04);">
+                <div>
+                    <div class="text-[13px] font-medium text-[#17243A]">Siap Pakai</div>
+                    <div class="text-[11.5px] text-[#8A8F98] mt-0.5">Unit standby di gudang</div>
                 </div>
-                <div class="text-[26px] leading-none font-extrabold text-[#111111] tabular-nums mt-2">{{ number_format($totalToolAvailable, 0, ',', '.') }}</div>
-                <div class="text-[11px] text-gray-500 mt-2">unit standby di gudang</div>
+                <div class="flex items-end justify-between gap-3 mt-4">
+                    <div class="text-[26px] leading-none font-bold text-[#17243A] tabular-nums">{{ number_format($totalToolAvailable, 0, ',', '.') }}</div>
+                    <svg width="52" height="24" viewBox="0 0 52 24" fill="none" aria-hidden="true" class="shrink-0">
+                        <path d="M2 19L12 14L22 16L33 8L42 10L50 3" stroke="#F36B16" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                </div>
             </div>
-            <div class="p-5">
-                <div class="flex items-start justify-between gap-2">
-                    <span class="text-[12px] text-gray-500">Di proyek</span>
-                    <span class="w-8 h-8 rounded-[9px] bg-[#fdf3dd] text-[#d97706] flex items-center justify-center flex-shrink-0"><x-lucide-hard-hat class="w-4 h-4" /></span>
+
+            {{-- 3. Di Proyek --}}
+            <div class="bg-white border border-[#E8E8E8] p-4 sm:p-5 min-h-[132px] flex flex-col justify-between" style="border-radius:14px;box-shadow:0 1px 2px rgba(23,36,58,0.04);">
+                <div>
+                    <div class="text-[13px] font-medium text-[#17243A]">Di Proyek</div>
+                    <div class="text-[11.5px] text-[#8A8F98] mt-0.5">Unit sedang dipinjam</div>
                 </div>
-                <div class="text-[26px] leading-none font-extrabold text-[#111111] tabular-nums mt-2">{{ number_format($totalToolBorrowed, 0, ',', '.') }}</div>
-                <div class="text-[11px] text-gray-500 mt-2">unit sedang dipinjam</div>
+                <div class="flex items-end justify-between gap-3 mt-4">
+                    <div class="text-[26px] leading-none font-bold text-[#17243A] tabular-nums">{{ number_format($totalToolBorrowed, 0, ',', '.') }}</div>
+                    <x-lucide-hard-hat class="w-6 h-6 text-[#F36B16] shrink-0" />
+                </div>
             </div>
-            <div class="p-5">
-                <div class="flex items-start justify-between gap-2">
-                    <span class="text-[12px] text-gray-500">Perawatan</span>
-                    <span class="w-8 h-8 rounded-[9px] bg-[#fdeaea] text-[#dc2626] flex items-center justify-center flex-shrink-0"><x-lucide-settings class="w-4 h-4" /></span>
+
+            {{-- 4. Perawatan --}}
+            <div class="bg-white border border-[#E8E8E8] p-4 sm:p-5 min-h-[132px] flex flex-col justify-between" style="border-radius:14px;box-shadow:0 1px 2px rgba(23,36,58,0.04);">
+                <div>
+                    <div class="text-[13px] font-medium text-[#17243A]">Perawatan</div>
+                    <div class="text-[11.5px] text-[#8A8F98] mt-0.5">Unit dalam servis</div>
                 </div>
-                <div class="text-[26px] leading-none font-extrabold text-[#111111] tabular-nums mt-2">{{ number_format($totalToolMaintenance, 0, ',', '.') }}</div>
-                <div class="text-[11px] text-gray-500 mt-2">unit dalam servis</div>
+                <div class="flex items-end justify-between gap-3 mt-4">
+                    <div class="text-[26px] leading-none font-bold text-[#17243A] tabular-nums">{{ number_format($totalToolMaintenance, 0, ',', '.') }}</div>
+                    <x-lucide-refresh-cw class="w-6 h-6 text-[#DC5555] shrink-0" />
+                </div>
             </div>
         </section>
 

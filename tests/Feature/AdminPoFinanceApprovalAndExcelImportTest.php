@@ -118,6 +118,7 @@ class AdminPoFinanceApprovalAndExcelImportTest extends TestCase
             ->post(route('payments.approveBalanceRequest', $balanceRequest), [
                 'reference_number' => 'REF-APPR-PO-01',
                 'notes'            => 'Disetujui penuh oleh Admin Pengadaan Pusat',
+                'proof_file'       => \Illuminate\Http\UploadedFile::fake()->image('bukti_ap.jpg'),
             ]);
         $resApprovePo->assertRedirect(route('payments.index'));
         $resApprovePo->assertSessionHas('success');
@@ -174,20 +175,25 @@ class AdminPoFinanceApprovalAndExcelImportTest extends TestCase
         $this->flushSession();
         $resPusat = $this->actingAs($this->adminPusat)->get(route('payments.balance-requests.index'));
         $resPusat->assertOk();
-        $resPusat->assertSee('MENUNGGU APPROVAL ADMIN PENGADAAN');
+        $resPusat->assertSee('Menunggu Approval Admin Pengadaan');
         $resPusat->assertDontSee("promptApproveRequest({$balanceRequest->id}");
 
         // 2. Owner mengunjungi halaman balance requests -> status read-only
         $this->flushSession();
         $resOwner = $this->actingAs($this->owner)->get(route('payments.balance-requests.index'));
         $resOwner->assertOk();
-        $resOwner->assertSee('MENUNGGU APPROVAL ADMIN PENGADAAN');
+        $resOwner->assertSee('Menunggu Approval Admin Pengadaan');
         $resOwner->assertDontSee("promptApproveRequest({$balanceRequest->id}");
 
-        // 3. Admin Pengadaan Pusat mengunjungi halaman balance requests -> ada tombol Setujui
+        // 3. Admin Pengadaan Pusat melihat tombol Detail di daftar & tombol Setujui di halaman detail
         $this->flushSession();
         $resPo = $this->actingAs($this->adminPo)->get(route('payments.balance-requests.index'));
         $resPo->assertOk();
-        $resPo->assertSee("promptApproveRequest({$balanceRequest->id}");
+        $resPo->assertSee(route('payments.balance-requests.show', $balanceRequest));
+        $resPo->assertDontSee("promptApproveRequest({$balanceRequest->id}");
+
+        $resPoDetail = $this->actingAs($this->adminPo)->get(route('payments.balance-requests.show', $balanceRequest));
+        $resPoDetail->assertOk();
+        $resPoDetail->assertSee("promptApproveRequest({$balanceRequest->id}");
     }
 }

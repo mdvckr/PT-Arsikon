@@ -7,6 +7,7 @@ use App\Models\ProjectBalanceLog;
 use App\Models\ProjectBalanceRequest;
 use App\Models\ProjectBalanceRequestItem;
 use App\Services\DocumentNumberService;
+use App\Services\NotificationHelper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -167,6 +168,14 @@ class ProjectBalanceRequestController extends Controller
         });
 
         $formatted = number_format($balanceRequest->amount, 0, ',', '.');
+        NotificationHelper::notifyPurchasingAdmins(
+            'Pengajuan Kas Lapangan Baru',
+            "Pengajuan #{$balanceRequest->request_number} sebesar Rp {$formatted} untuk {$project->name} diajukan oleh {$user->name}.",
+            'approval_needed',
+            route('payments.balance-requests.show', $balanceRequest),
+            'approval'
+        );
+
         return redirect()->route('project-balance-requests.index', ['project_id' => $balanceRequest->project_id])
             ->with('success', "Pengajuan Kas Lapangan #{$balanceRequest->request_number} sebesar Rp {$formatted} berhasil dikirim ke Admin Pengadaan Pusat. Anda dapat mencetak formulirnya sekarang.");
     }
@@ -184,7 +193,7 @@ class ProjectBalanceRequestController extends Controller
             abort(403, 'Anda tidak memiliki hak akses untuk melihat pengajuan kas proyek ini.');
         }
 
-        $balanceRequest->load(['project', 'requester', 'approver', 'items']);
+        $balanceRequest->load(['project', 'requester', 'approver', 'transferProofUploader', 'payment', 'items']);
         return view('balance-requests.show', compact('balanceRequest', 'isRoleAdminPOProyek'));
     }
 
@@ -201,7 +210,7 @@ class ProjectBalanceRequestController extends Controller
             abort(403, 'Anda tidak memiliki hak akses untuk mencetak pengajuan kas proyek ini.');
         }
 
-        $balanceRequest->load(['project', 'requester', 'approver', 'items']);
+        $balanceRequest->load(['project', 'requester', 'approver', 'transferProofUploader', 'payment', 'items']);
         return view('balance-requests.print', compact('balanceRequest'));
     }
 
@@ -210,56 +219,7 @@ class ProjectBalanceRequestController extends Controller
      */
     public function approve(Request $request, ProjectBalanceRequest $balanceRequest)
     {
-        $user = auth()->user();
-
-        // Verifikasi hak akses: Admin Pengadaan, Admin Pengadaan, Admin Pusat, Super Admin
-        if (!$user->hasAnyRole(['Admin Pengadaan', 'Admin Pengadaan', 'Admin Pusat', 'Owner', 'Super Admin']) && !$user->can('approve balance requests')) {
-            abort(403, 'Hanya Admin Pengadaan Pusat atau Manajer yang berwenang menyetujui pengajuan kas proyek.');
-        }
-
-        if ($balanceRequest->status !== 'pending') {
-            return back()->with('error', 'Pengajuan ini sudah diproses sebelumnya.');
-        }
-
-        $validated = $request->validate([
-            'reference_number' => 'nullable|string|max:100',
-            'notes'            => 'nullable|string|max:500',
-        ]);
-
-        DB::transaction(function () use ($balanceRequest, $validated, $user) {
-            $project = Project::where('id', $balanceRequest->project_id)->lockForUpdate()->firstOrFail();
-            $before  = (float) $project->operational_balance;
-            $amount  = (float) $balanceRequest->amount;
-            $after   = $before + $amount;
-
-            $project->update(['operational_balance' => $after]);
-
-            $ref = (!empty($validated['reference_number'])) ? $validated['reference_number'] : $balanceRequest->request_number;
-            $requesterName = $balanceRequest->requester?->name ?? 'Admin Pengadaan Proyek';
-            $noteText = (!empty($validated['notes'])) ? $validated['notes'] : $balanceRequest->purpose;
-
-            ProjectBalanceLog::create([
-                'project_id'       => $project->id,
-                'user_id'          => $user->id,
-                'type'             => 'topup',
-                'amount'           => $amount,
-                'balance_before'   => $before,
-                'balance_after'    => $after,
-                'reference_number' => $ref,
-                'notes'            => "Disetujui & dicairkan oleh Admin Pengadaan Pusat ({$user->name}) dari Pengajuan #{$balanceRequest->request_number}: " . $noteText,
-            ]);
-
-            $balanceRequest->update([
-                'status'           => 'approved',
-                'approved_by'      => $user->id,
-                'approved_at'      => now(),
-                'reference_number' => $ref,
-                'signer_approver'  => $user->name,
-            ]);
-        });
-
-        $formatted = number_format($balanceRequest->amount, 0, ',', '.');
-        return back()->with('success', "Pengajuan Kas #{$balanceRequest->request_number} sebesar Rp {$formatted} berhasil disetujui & dicairkan oleh Admin Pengadaan Pusat ke saldo proyek!");
+        return app(PaymentController::class)->approveBalanceRequest($request, $balanceRequest);
     }
 
     /**

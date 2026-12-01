@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ $hidePrice ? 'PO Lapangan (Tanpa Harga)' : 'Purchase Order' }} - {{ $po->po_number }}</title>
+    <title>{{ $hidePrice ? 'PO Lapangan (Tanpa Harga)' : 'Pengajuan Pembayaran' }} - {{ $po->po_number }}</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -22,7 +22,7 @@
         .header-info-col .company-main { font-weight: bold; font-size: 11px; margin-bottom: 2px; }
         .header-title-col { width: 200px; min-width: 200px; background: #f5a623; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px 10px; text-align: center; }
         .header-title-col.header-title-blind { background: #334155; }
-        .doc-title { font-size: 22px; font-weight: 900; color: #ffffff; text-align: center; letter-spacing: 1px; text-transform: uppercase; line-height: 1.15; }
+        .doc-title { font-size: 18px; font-weight: 900; color: #ffffff; text-align: center; letter-spacing: 0.8px; text-transform: uppercase; line-height: 1.2; }
         .doc-subtitle-blind { font-size: 8.5px; font-weight: 800; color: #f1f5f9; background: rgba(0,0,0,0.25); padding: 3px 6px; border-radius: 4px; margin-top: 5px; text-transform: uppercase; letter-spacing: 0.5px; border: 1px dashed rgba(255,255,255,0.4); }
         .po-fields { border-bottom: 1.5px solid #f5a623; padding: 7px 12px; display: flex; align-items: flex-start; }
         .po-fields-left { flex: 1; padding-right: 12px; }
@@ -149,7 +149,7 @@
                 <div>Taraman Sinduharjo, Ngaglik, Sleman</div>
             </div>
             <div class="header-title-col {{ $hidePrice ? 'header-title-blind' : '' }}">
-                <div class="doc-title">PURCHASE<br>ORDER</div>
+                <div class="doc-title">{!! $hidePrice ? 'PURCHASE<br>ORDER' : 'PENGAJUAN<br>PEMBAYARAN' !!}</div>
             </div>
         </div>
 
@@ -291,7 +291,7 @@
                         <div class="sign-person-name"><strong>{{ $po->approver->name }}</strong></div>
                     @endif
                 </div>
-                <div class="sign-name">Direksi</div>
+                <div class="sign-name">{{ $hidePrice ? 'Direksi' : 'DIREKTUR' }}</div>
             </div>
             <div class="sign-box">
                 <div class="sign-label-top">Pemesan,</div>
