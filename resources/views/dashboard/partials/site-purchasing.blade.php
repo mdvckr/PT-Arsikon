@@ -52,11 +52,17 @@
         </div>
         <div class="kpi-badge-pills">
             <span class="badge-erp-pill badge-pill-navy">
-                <x-lucide-file-text style="width:11px;height:11px;" /> Belanja Rutin
+                <x-lucide-file-text style="width:11px;height:11px;" /> Belanja Lunas
             </span>
-            <span class="badge-erp-pill badge-pill-gray">
-                Total: Rp {{ number_format($totalReceiptsAllTime, 0, ',', '.') }}
-            </span>
+            @if(($activePiutangCount ?? 0) > 0)
+                <span class="badge-erp-pill badge-pill-danger" title="{{ $activePiutangCount }} nota berstatus piutang">
+                    Piutang: Rp {{ number_format($activePiutangAmount ?? 0, 0, ',', '.') }}
+                </span>
+            @else
+                <span class="badge-erp-pill badge-pill-gray">
+                    Total: Rp {{ number_format($totalReceiptsAllTime, 0, ',', '.') }}
+                </span>
+            @endif
         </div>
     </a>
 
@@ -150,8 +156,13 @@
                         <td>
                             <strong style="color:var(--arsikon-slate-dark);font-size:11px;">{{ $rec->supplier?->name ?? ($rec->supplier_name ?? '-') }}</strong>
                         </td>
-                        <td style="text-align:right;font-weight:700;font-variant-numeric:tabular-nums;color:#059669;">
+                        <td style="text-align:right;font-weight:700;font-variant-numeric:tabular-nums;color:{{ $rec->payment_status === 'piutang' ? '#dc2626' : '#059669' }};">
                             Rp {{ number_format($rec->total_amount, 0, ',', '.') }}
+                            @if($rec->payment_status === 'piutang')
+                                <div style="font-size:9px;font-weight:700;color:#dc2626;">Piutang</div>
+                            @elseif($rec->payment_status === 'waiting_balance')
+                                <div style="font-size:9px;font-weight:700;color:#d97706;">Menunggu Saldo</div>
+                            @endif
                         </td>
                     </tr>
                     @empty

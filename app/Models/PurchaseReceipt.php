@@ -19,6 +19,7 @@ class PurchaseReceipt extends Model
         'supplier_name',
         'receipt_number',
         'receipt_date',
+        'due_date',
         'day_label',
         'image_path',
         'items_subtotal',
@@ -32,6 +33,7 @@ class PurchaseReceipt extends Model
         'processed_at',
         'processed_by',
         'payment_source',
+        'settlement_source',
         'paid_by_name',
         'notes',
         'created_by',
@@ -42,16 +44,44 @@ class PurchaseReceipt extends Model
         return $this->payment_source === 'personal_advance' || !empty($this->paid_by_name);
     }
 
+    public function getIsPiutangAttribute(): bool
+    {
+        return $this->payment_status === 'piutang';
+    }
+
+    public function getDeductedProjectCashAttribute(): bool
+    {
+        if ($this->payment_status !== 'paid' || $this->is_talangan) {
+            return false;
+        }
+
+        if ($this->settlement_source === 'central_payment') {
+            return false;
+        }
+
+        return $this->settlement_source === 'project_cash' || $this->payment_source === 'project_cash';
+    }
+
     public function getPaymentSourceLabelAttribute(): string
     {
         if ($this->is_talangan) {
             return 'Talangan Pribadi' . ($this->paid_by_name ? " ({$this->paid_by_name})" : '');
+        }
+        if ($this->payment_source === 'piutang') {
+            if ($this->payment_status === 'paid' && $this->settlement_source === 'central_payment') {
+                return 'Piutang Toko (Dilunasi Pusat)';
+            }
+            if ($this->payment_status === 'paid' && $this->settlement_source === 'project_cash') {
+                return 'Piutang Toko (Dilunasi Kas Proyek)';
+            }
+            return 'Piutang Toko / Tempo';
         }
         return 'Kas Operasional Proyek';
     }
 
     protected $casts = [
         'receipt_date'         => 'date',
+        'due_date'             => 'date',
         'processed_at'         => 'datetime',
         'items_subtotal'       => 'decimal:2',
         'global_discount'      => 'decimal:2',
@@ -65,6 +95,7 @@ class PurchaseReceipt extends Model
     {
         return match($this->payment_status) {
             'paid'            => 'TERCATAT (Lunas)',
+            'piutang'         => 'PIUTANG (Belum Lunas)',
             'waiting_balance' => 'MENUNGGU SALDO',
             'unpaid'          => 'Belum Dibayar',
             'cancelled'       => 'Dibatalkan',
@@ -76,6 +107,7 @@ class PurchaseReceipt extends Model
     {
         return match($this->payment_status) {
             'paid'            => 'success',
+            'piutang'         => 'danger',
             'waiting_balance' => 'warning',
             'unpaid'          => 'warning',
             'cancelled'       => 'danger',

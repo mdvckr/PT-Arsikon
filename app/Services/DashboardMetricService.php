@@ -135,14 +135,19 @@ class DashboardMetricService {
         // 1. Saldo Kasbon Operasional Proyek
         $operationalBalance = (float) ($project?->operational_balance ?? 0);
 
-        // 2. Nota Belanja Harian Minggu Ini
+        // 2. Nota Belanja Harian Minggu Ini (Pengeluaran Aktual Lunas) & Piutang Aktif
         $receiptQuery = PurchaseReceipt::query();
         if ($projectId) {
             $receiptQuery->where('project_id', $projectId);
         }
-        $weeklyReceiptsCount  = $receiptQuery->clone()->whereBetween('receipt_date', [$startOfWeek->format('Y-m-d'), $endOfWeek->format('Y-m-d')])->count();
-        $weeklyReceiptsAmount = (float) $receiptQuery->clone()->whereBetween('receipt_date', [$startOfWeek->format('Y-m-d'), $endOfWeek->format('Y-m-d')])->sum('total_amount');
-        $totalReceiptsAllTime = (float) $receiptQuery->clone()->sum('total_amount');
+        $paidReceiptQuery = $receiptQuery->clone()->where('payment_status', 'paid');
+        $weeklyReceiptsCount  = $paidReceiptQuery->clone()->whereBetween('receipt_date', [$startOfWeek->format('Y-m-d'), $endOfWeek->format('Y-m-d')])->count();
+        $weeklyReceiptsAmount = (float) $paidReceiptQuery->clone()->whereBetween('receipt_date', [$startOfWeek->format('Y-m-d'), $endOfWeek->format('Y-m-d')])->sum('total_amount');
+        $totalReceiptsAllTime = (float) $paidReceiptQuery->clone()->sum('total_amount');
+
+        $piutangQuery = $receiptQuery->clone()->where('payment_status', 'piutang');
+        $activePiutangCount  = $piutangQuery->clone()->count();
+        $activePiutangAmount = (float) $piutangQuery->clone()->sum('total_amount');
 
         // 3. Buku Catatan Material (Deposit Suplier)
         $ledgerQuery = MaterialLedger::with(['entries', 'supplier']);
@@ -189,6 +194,8 @@ class DashboardMetricService {
             'weeklyReceiptsCount',
             'weeklyReceiptsAmount',
             'totalReceiptsAllTime',
+            'activePiutangCount',
+            'activePiutangAmount',
             'primaryLedger',
             'totalLedgersCount',
             'deliveredVol',

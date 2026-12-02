@@ -36,14 +36,14 @@
                 </a>
             @endif
             <form action="{{ route('purchase-receipts.destroy', $purchaseReceipt) }}" method="POST"
-                  data-confirm="Apakah Anda yakin ingin menghapus nota pembelian harian ini? Saldo kas operasional proyek akan otomatis dikembalikan (refund)."
+                  data-confirm="{{ $purchaseReceipt->deducted_project_cash ? 'Apakah Anda yakin ingin menghapus nota pembelian harian ini? Saldo kas operasional proyek akan otomatis dikembalikan (refund).' : 'Apakah Anda yakin ingin menghapus nota pembelian harian ini?' }}"
                   data-confirm-title="Konfirmasi Hapus Nota Pembelian"
-                  data-confirm-btn="Ya, Hapus & Refund"
+                  data-confirm-btn="{{ $purchaseReceipt->deducted_project_cash ? 'Ya, Hapus & Refund' : 'Ya, Hapus Nota' }}"
                   data-confirm-danger="true">
                 @csrf
                 @method('DELETE')
                 <button type="submit" class="btn btn-outline-danger btn-sm">
-                    <x-lucide-trash-2 class="me-1" /> Hapus Nota (Refund Saldo)
+                    <x-lucide-trash-2 class="me-1" /> {{ $purchaseReceipt->deducted_project_cash ? 'Hapus Nota (Refund Saldo)' : 'Hapus Nota' }}
                 </button>
             </form>
         </div>
@@ -65,7 +65,63 @@
         </div>
     @endif
 
-    @if($purchaseReceipt->payment_status === 'waiting_balance')
+    @if($purchaseReceipt->payment_status === 'piutang')
+        @php
+            $availBal = (float) ($purchaseReceipt->project?->operational_balance ?? 0);
+            $notaAmt = (float) $purchaseReceipt->total_amount;
+            $shortageNow = max(0, $notaAmt - $availBal);
+            $canPayFromCash = $availBal >= ($notaAmt - 0.001);
+        @endphp
+        <div class="mb-4 p-4 rounded-xl" style="background:#fef2f2;border:1.5px solid #fca5a5;color:#991b1b;">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                    <div class="flex items-center gap-2 font-bold text-sm" style="color:#991b1b;">
+                        <x-lucide-clock class="w-4 h-4 text-rose-600" />
+                        <span>Status Nota: PIUTANG / BELUM LUNAS (Belum Memotong Saldo Kas)</span>
+                    </div>
+                    <p class="text-xs mt-1" style="color:#7f1d1d;">
+                        Nota pembelian tempo ke toko/supplier ini belum dibayarkan dan belum memotong saldo kas operasional proyek.
+                    </p>
+                    <div class="flex flex-wrap gap-4 mt-2 text-xs">
+                        <span>Tagihan Piutang: <strong class="text-slate-900">Rp {{ number_format($notaAmt, 0, ',', '.') }}</strong></span>
+                        <span>Saldo Kas Proyek Tersedia: <strong class="text-slate-900">Rp {{ number_format($availBal, 0, ',', '.') }}</strong></span>
+                        @if($purchaseReceipt->due_date)
+                            <span>Jatuh Tempo: <strong class="text-rose-700">{{ $purchaseReceipt->due_date->format('d F Y') }}</strong></span>
+                        @endif
+                        @if(!$canPayFromCash)
+                            <span>Kekurangan jika pakai Kas Proyek: <strong class="text-rose-700">Rp {{ number_format($shortageNow, 0, ',', '.') }}</strong></span>
+                        @endif
+                    </div>
+                </div>
+                @if(auth()->user()->can('create purchase receipts'))
+                    <div class="flex flex-wrap gap-2">
+                        @if($canPayFromCash)
+                            <form action="{{ route('purchase-receipts.settle-piutang', $purchaseReceipt) }}" method="POST"
+                                  data-confirm="Lunasi piutang nota ini memakai Kas Proyek? Saldo kas proyek akan dipotong Rp {{ number_format($notaAmt, 0, ',', '.') }} dan status berubah menjadi TERCATAT (Lunas)."
+                                  data-confirm-title="Konfirmasi Pelunasan Piutang (Kas Proyek)"
+                                  data-confirm-btn="Ya, Lunasi & Potong Kas">
+                                @csrf
+                                <input type="hidden" name="settlement_source" value="project_cash">
+                                <button type="submit" class="btn btn-sm" style="background:#059669;color:#fff;font-weight:700;padding:8px 14px;border-radius:8px;border:none;">
+                                    <x-lucide-wallet class="me-1" /> Lunasi via Kas Proyek
+                                </button>
+                            </form>
+                        @endif
+                        <form action="{{ route('purchase-receipts.settle-piutang', $purchaseReceipt) }}" method="POST"
+                              data-confirm="Tandai piutang nota ini sebagai lunas dibayar langsung oleh Kantor Pusat? Saldo kas operasional proyek tidak akan terpotong."
+                              data-confirm-title="Konfirmasi Pelunasan Piutang (Bayar Pusat)"
+                              data-confirm-btn="Ya, Tandai Lunas Pusat">
+                            @csrf
+                            <input type="hidden" name="settlement_source" value="central_payment">
+                            <button type="submit" class="btn btn-sm" style="background:#1d4ed8;color:#fff;font-weight:700;padding:8px 14px;border-radius:8px;border:none;">
+                                <x-lucide-building-2 class="me-1" /> Lunasi via Pusat (Non-Kas)
+                            </button>
+                        </form>
+                    </div>
+                @endif
+            </div>
+        </div>
+    @elseif($purchaseReceipt->payment_status === 'waiting_balance')
         @php
             $availBal = (float) ($purchaseReceipt->project?->operational_balance ?? 0);
             $notaAmt = (float) $purchaseReceipt->total_amount;
@@ -124,7 +180,11 @@
                     <div class="flex items-center gap-2 mt-1">
                         @if($purchaseReceipt->payment_status === 'paid')
                             <span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;font-weight:700;">
-                                <x-lucide-zap class="me-1" /> TERCATAT (Lunas{{ $purchaseReceipt->is_talangan ? ' - Talangan' : ' - Kas Proyek' }})
+                                <x-lucide-zap class="me-1" /> TERCATAT (Lunas{{ $purchaseReceipt->is_talangan ? ' - Talangan' : ($purchaseReceipt->settlement_source === 'central_payment' ? ' - Bayar Pusat' : ' - Kas Proyek') }})
+                            </span>
+                        @elseif($purchaseReceipt->payment_status === 'piutang')
+                            <span class="badge" style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;font-weight:700;">
+                                <x-lucide-clock class="me-1" /> PIUTANG (Belum Lunas)
                             </span>
                         @elseif($purchaseReceipt->payment_status === 'waiting_balance')
                             <span class="badge" style="background:#ffedd5;color:#9a3412;border:1px solid #fdba74;font-weight:700;">
@@ -267,11 +327,19 @@
             </div>
         </div>
 
-        @if($purchaseReceipt->is_talangan)
+        @if($purchaseReceipt->payment_status === 'piutang')
+            <div style="background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;font-size:13px;border-radius:8px;padding:12px 16px;">
+                <x-lucide-clock class="me-1 text-rose-600" /> Nota ini dicatat sebagai <strong>Piutang (Tempo Toko)</strong> sebesar <strong>Rp {{ number_format($receiptTotal, 0, ',', '.') }}</strong>{{ $purchaseReceipt->due_date ? ' dengan jatuh tempo ' . $purchaseReceipt->due_date->format('d F Y') : '' }}. Saldo kas operasional proyek <strong>belum terpotong</strong> hingga nota dilunasi.
+            </div>
+        @elseif($purchaseReceipt->settlement_source === 'central_payment')
+            <div style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;font-size:13px;border-radius:8px;padding:12px 16px;">
+                <x-lucide-building-2 class="me-1 text-blue-600" /> Piutang nota ini telah dilunasi langsung oleh <strong>Kantor Pusat</strong> sebesar <strong>Rp {{ number_format($receiptTotal, 0, ',', '.') }}</strong>. Saldo kas operasional proyek tidak terpotong.
+            </div>
+        @elseif($purchaseReceipt->is_talangan)
             <div style="background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:13px;border-radius:8px;padding:12px 16px;">
                 <x-lucide-hand-coins class="me-1 text-amber-600" /> Nota ini dibayar menggunakan <strong>Dana Talangan Pribadi Lapangan</strong> oleh <strong>{{ $purchaseReceipt->paid_by_name ?? 'Staf Lapangan' }}</strong> sebesar <strong>Rp {{ number_format($receiptTotal, 0, ',', '.') }}</strong>. Penggantian dana talangan ini akan dikirimkan oleh Kantor Pusat saat pengisian Top-Up Kas Proyek.
             </div>
-        @elseif(!$po && $purchaseReceipt->project)
+        @elseif(!$po && $purchaseReceipt->project && $purchaseReceipt->payment_status === 'paid')
             <div style="background:#f0fdf4;border:1px solid #86efac;color:#166534;font-size:13px;border-radius:8px;padding:12px 16px;">
                 <div class="flex items-center justify-between flex-wrap gap-2">
                     <div>

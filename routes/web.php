@@ -157,6 +157,7 @@ Route::middleware(['auth', 'auth.session', 'verified'])->group(function () {
     Route::get('/purchase-receipts/report/monthly',  [PurchaseReceiptController::class, 'monthlyReport'])->name('purchase-receipts.monthly-report');
     Route::patch('/purchase-receipts/{purchaseReceipt}/update-status', [PurchaseReceiptController::class, 'updateStatus'])->name('purchase-receipts.update-status');
     Route::post('/purchase-receipts/{purchaseReceipt}/process-balance', [PurchaseReceiptController::class, 'processWaitingBalance'])->name('purchase-receipts.process-balance');
+    Route::post('/purchase-receipts/{purchaseReceipt}/settle-piutang', [PurchaseReceiptController::class, 'settlePiutang'])->name('purchase-receipts.settle-piutang');
     Route::get('/purchase-receipts/{purchaseReceipt}/print',         [PurchaseReceiptController::class, 'print'])->name('purchase-receipts.print');
     Route::get('/purchase-receipts/{purchaseReceipt}/print-weekly',  [PurchaseReceiptController::class, 'printWeekly'])->name('purchase-receipts.print-weekly');
     Route::get('/purchase-receipts/{purchaseReceipt}/print-monthly', [PurchaseReceiptController::class, 'printMonthly'])->name('purchase-receipts.print-monthly');

@@ -114,6 +114,7 @@
                         class="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-lg text-slate-700 focus:outline-none focus:border-slate-500">
                     <option value="">Semua Status</option>
                     <option value="paid" {{ request('payment_status') === 'paid' ? 'selected' : '' }}>Tercatat (Lunas)</option>
+                    <option value="piutang" {{ request('payment_status') === 'piutang' ? 'selected' : '' }}>Piutang (Belum Lunas)</option>
                     <option value="waiting_balance" {{ request('payment_status') === 'waiting_balance' ? 'selected' : '' }}>Menunggu Saldo</option>
                     <option value="unpaid" {{ request('payment_status') === 'unpaid' ? 'selected' : '' }}>Belum Dibayar</option>
                 </select>
@@ -310,14 +311,23 @@
                                                 @endif
                                             </td>
                                             <td class="py-2.5 px-3">
-                                                @if($receipt->is_talangan)
+                                                @if($receipt->payment_status === 'piutang')
+                                                    <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-rose-50 text-rose-700 border border-rose-200">
+                                                        Piutang (Belum Lunas)
+                                                    </span>
+                                                    @if($receipt->due_date)
+                                                        <div class="text-[11px] text-rose-600 mt-0.5">
+                                                            Tempo: {{ $receipt->due_date->format('d/m/Y') }}
+                                                        </div>
+                                                    @endif
+                                                @elseif($receipt->is_talangan)
                                                     <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-50 text-amber-800 border border-amber-200"
                                                           title="Ditalangi pribadi oleh: {{ $receipt->paid_by_name ?? 'Staf Lapangan' }}">
                                                         Talangan: {{ $receipt->paid_by_name ? Str::limit($receipt->paid_by_name, 14) : 'Pribadi' }}
                                                     </span>
                                                 @elseif($receipt->payment_status === 'paid')
                                                     <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                                        Tercatat (Lunas)
+                                                        {{ $receipt->settlement_source === 'central_payment' ? 'Lunas (Bayar Pusat)' : 'Tercatat (Lunas)' }}
                                                     </span>
                                                 @elseif($receipt->payment_status === 'waiting_balance')
                                                     <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-50 text-amber-800 border border-amber-200">
@@ -350,7 +360,7 @@
                                                     </a>
                                                     @can('delete purchase receipts')
                                                         <form action="{{ route('purchase-receipts.destroy', $receipt) }}" method="POST" class="inline m-0"
-                                                              data-confirm="Hapus nota {{ $receipt->receipt_number ?? '#'.$receipt->id }}? Saldo kas operasional proyek akan otomatis dikembalikan (refund)."
+                                                              data-confirm="{{ $receipt->deducted_project_cash ? 'Hapus nota ' . ($receipt->receipt_number ?? '#'.$receipt->id) . '? Saldo kas operasional proyek akan otomatis dikembalikan (refund).' : 'Hapus nota ' . ($receipt->receipt_number ?? '#'.$receipt->id) . '?' }}"
                                                               data-confirm-title="Konfirmasi Hapus Nota Pembelian"
                                                               data-confirm-btn="Ya, Hapus Nota"
                                                               data-confirm-danger="true">

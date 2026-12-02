@@ -176,9 +176,10 @@ class PurchaseReceiptController extends Controller
             'supplier_name'         => 'nullable|string|max:255',
             'receipt_number'        => 'nullable|string|max:100',
             'receipt_date'          => 'required|date',
+            'due_date'              => 'nullable|date|after_or_equal:receipt_date',
             'image'                 => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'mimetypes:image/jpeg,image/png,image/webp,application/pdf', 'max:10240', new \App\Rules\NoExecutableCode()],
             'notes'                 => 'nullable|string',
-            'payment_source'        => 'nullable|string|in:project_cash,personal_advance',
+            'payment_source'        => 'nullable|string|in:project_cash,piutang,personal_advance',
             'paid_by_name'          => 'nullable|string|max:150',
             'items'                 => 'required|array|min:1',
             'items.*.material_id'   => 'nullable|exists:materials,id',
@@ -278,13 +279,29 @@ class PurchaseReceiptController extends Controller
             $project = Project::where('id', $project->id)->lockForUpdate()->first();
             $balanceBefore = (float) $project->operational_balance;
 
-            $isTalangan = ($validated['payment_source'] ?? '') === 'personal_advance' || !empty($validated['paid_by_name']);
+            $paymentSource = $validated['payment_source'] ?? null;
+            $isPiutang = $paymentSource === 'piutang';
+            if ($isPiutang || $paymentSource === 'project_cash') {
+                $isTalangan = false;
+            } elseif ($paymentSource === 'personal_advance') {
+                $isTalangan = true;
+            } else {
+                $isTalangan = !empty($validated['paid_by_name']);
+            }
+            $effectivePaymentSource = $isPiutang ? 'piutang' : ($isTalangan ? 'personal_advance' : 'project_cash');
+            $paidByName = ($isTalangan && !empty($validated['paid_by_name'])) ? trim($validated['paid_by_name']) : null;
             $paymentStatus = 'paid';
             $balanceShortage = 0.0;
             $processedAt = now();
             $processedBy = auth()->id();
 
-            if ($isTalangan) {
+            if ($isPiutang) {
+                // Pembelian Piutang / Tempo Toko: Saldo kas operasional proyek TIDAK DIPOTONG
+                $balanceAfter = $balanceBefore;
+                $paymentStatus = 'piutang';
+                $processedAt = null;
+                $processedBy = null;
+            } elseif ($isTalangan) {
                 // Dana Talangan Pribadi: Saldo kas operasional proyek TIDAK DIPOTONG
                 $balanceAfter = $balanceBefore;
             } elseif ($balanceBefore >= ($grandTotal - 0.001)) {
@@ -320,12 +337,13 @@ class PurchaseReceiptController extends Controller
                 'supplier_name'        => $validated['supplier_name'] ?? null,
                 'receipt_number'       => $validated['receipt_number'] ?? null,
                 'receipt_date'         => $validated['receipt_date'],
+                'due_date'             => $isPiutang ? ($validated['due_date'] ?? null) : null,
                 'day_label'            => $dayLabel,
                 'payment_status'       => $paymentStatus,
                 'processed_at'         => $processedAt,
                 'processed_by'         => $processedBy,
-                'payment_source'       => $validated['payment_source'] ?? 'project_cash',
-                'paid_by_name'         => !empty($validated['paid_by_name']) ? trim($validated['paid_by_name']) : null,
+                'payment_source'       => $effectivePaymentSource,
+                'paid_by_name'         => $paidByName,
                 'image_path'           => $imagePath,
                 'items_subtotal'       => $itemsSubtotal,
                 'global_discount'      => $globalDiscount,
@@ -361,7 +379,13 @@ class PurchaseReceiptController extends Controller
                 ]);
             }
 
-            if ($isTalangan) {
+            if ($isPiutang) {
+                $formattedTotal = number_format($grandTotal, 0, ',', '.');
+                $curBalStr = number_format($balanceBefore, 0, ',', '.');
+                $dueNote = !empty($receipt->due_date) ? ' (Jatuh tempo: ' . $receipt->due_date->format('d/m/Y') . ')' : '';
+                $successMsg = "📝 Nota Pembelian Harian berhasil dicatat dengan status PIUTANG{$dueNote} sebesar Rp {$formattedTotal}! Saldo kas proyek '{$project->name}' TIDAK TERPOTONG (tetap Rp {$curBalStr}).";
+                $flashType = 'success';
+            } elseif ($isTalangan) {
                 $penalang = !empty($receipt->paid_by_name) ? $receipt->paid_by_name : 'Staf Lapangan';
                 $curBalStr = number_format($balanceBefore, 0, ',', '.');
                 $successMsg = "⚡ Nota Pembelian Harian berhasil dicatat sebagai Talangan Pribadi ({$penalang})! Saldo kas proyek '{$project->name}' TIDAK TERPOTONG (tetap Rp {$curBalStr}). Saldo Top-Up dari Pusat nantinya tetap utuh 100%.";
@@ -722,7 +746,10 @@ class PurchaseReceiptController extends Controller
      */
     protected function calculateSingleReceiptBalances(PurchaseReceipt $purchaseReceipt): array
     {
-        if ($purchaseReceipt->payment_status === 'waiting_balance') {
+        if (
+            in_array($purchaseReceipt->payment_status, ['waiting_balance', 'piutang'], true)
+            || ($purchaseReceipt->payment_status === 'paid' && $purchaseReceipt->settlement_source === 'central_payment')
+        ) {
             $currentBalance = $purchaseReceipt->project ? (float) $purchaseReceipt->project->operational_balance : 0.0;
             return [
                 'saldoAwal' => $currentBalance,
@@ -810,6 +837,10 @@ class PurchaseReceiptController extends Controller
             return $this->processWaitingBalance($purchaseReceipt);
         }
 
+        if ($purchaseReceipt->payment_status === 'piutang' && $validated['payment_status'] === 'paid') {
+            return $this->settlePiutang($request, $purchaseReceipt);
+        }
+
         $purchaseReceipt->update([
             'payment_status' => $validated['payment_status'],
         ]);
@@ -821,13 +852,10 @@ class PurchaseReceiptController extends Controller
     }
 
     /**
-     * Proses nota berstatus MENUNGGU SALDO ketika saldo kas proyek sudah mencukupi.
-     * Menjamin pengurangan saldo bersifat atomik dan hanya dilakukan satu kali.
+     * Pastikan Admin Pengadaan Proyek hanya memproses nota milik proyek yang ditugaskan.
      */
-    public function processWaitingBalance(PurchaseReceipt $purchaseReceipt)
+    protected function authorizeProjectScope(PurchaseReceipt $purchaseReceipt): void
     {
-        $this->authorize('create purchase receipts');
-
         $user = auth()->user();
         $isRoleAdminPOProyek = $user && $user->hasAnyRole(['Admin Pengadaan Proyek']) && !$user->hasAnyRole(['Admin Pusat', 'Admin Pengadaan', 'Owner', 'Super Admin']);
         if ($isRoleAdminPOProyek) {
@@ -836,6 +864,17 @@ class PurchaseReceiptController extends Controller
                 abort(403, 'Anda tidak memiliki wewenang memproses nota proyek ini.');
             }
         }
+    }
+
+    /**
+     * Proses nota berstatus MENUNGGU SALDO ketika saldo kas proyek sudah mencukupi.
+     * Menjamin pengurangan saldo bersifat atomik dan hanya dilakukan satu kali.
+     */
+    public function processWaitingBalance(PurchaseReceipt $purchaseReceipt)
+    {
+        $this->authorize('create purchase receipts');
+        $this->authorizeProjectScope($purchaseReceipt);
+        $user = auth()->user();
 
         DB::beginTransaction();
         try {
@@ -898,6 +937,88 @@ class PurchaseReceiptController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
             return back()->with('error', 'Gagal memproses nota: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Lunasi nota berstatus PIUTANG melalui Kas Operasional Proyek atau Pembayaran Pusat.
+     */
+    public function settlePiutang(Request $request, PurchaseReceipt $purchaseReceipt)
+    {
+        $this->authorize('create purchase receipts');
+        $this->authorizeProjectScope($purchaseReceipt);
+
+        $validated = $request->validate([
+            'settlement_source' => 'nullable|string|in:project_cash,central_payment',
+        ]);
+        $settlementSource = $validated['settlement_source'] ?? 'project_cash';
+        $user = auth()->user();
+
+        DB::beginTransaction();
+        try {
+            $receipt = PurchaseReceipt::where('id', $purchaseReceipt->id)->lockForUpdate()->firstOrFail();
+
+            if ($receipt->payment_status !== 'piutang') {
+                DB::rollBack();
+                return back()->with('error', 'Nota ini tidak berstatus Piutang atau sudah dilunasi sebelumnya.');
+            }
+
+            $amount = (float) $receipt->total_amount;
+            $noNota = $receipt->receipt_number ?? $receipt->id;
+
+            if ($settlementSource === 'central_payment') {
+                $receipt->update([
+                    'payment_status'    => 'paid',
+                    'settlement_source' => 'central_payment',
+                    'balance_shortage'  => 0,
+                    'processed_at'      => now(),
+                    'processed_by'      => $user->id,
+                ]);
+                DB::commit();
+
+                $projName = $receipt->project?->name ?? $receipt->project_name ?? 'Proyek';
+                return back()->with('success', "Pelunasan Piutang Nota #{$noNota} berhasil dicatat sebagai Pembayaran Pusat. Saldo kas proyek '{$projName}' tidak terpotong.");
+            }
+
+            $project = Project::where('id', $receipt->project_id)->lockForUpdate()->firstOrFail();
+            $balanceBefore = (float) $project->operational_balance;
+
+            if ($balanceBefore < ($amount - 0.001)) {
+                DB::rollBack();
+                $shortage = round($amount - $balanceBefore, 2);
+                return back()->with('error', 'Saldo kas proyek belum mencukupi untuk melunasi piutang! Saldo tersedia: Rp ' . number_format($balanceBefore, 0, ',', '.') . ', Nominal piutang: Rp ' . number_format($amount, 0, ',', '.') . ', Kekurangan: Rp ' . number_format($shortage, 0, ',', '.') . '.');
+            }
+
+            $balanceAfter = max(0, round($balanceBefore - $amount, 2));
+            $project->update(['operational_balance' => $balanceAfter]);
+
+            $logNotes = 'Pelunasan Piutang Nota #' . $noNota . ($receipt->supplier_name ? ' - Toko: ' . $receipt->supplier_name : '');
+
+            ProjectBalanceLog::create([
+                'project_id'       => $project->id,
+                'user_id'          => $user->id,
+                'type'             => 'payment_deduction',
+                'amount'           => $amount,
+                'balance_before'   => $balanceBefore,
+                'balance_after'    => $balanceAfter,
+                'reference_number' => $receipt->receipt_number ?? "NOTA-{$receipt->id}",
+                'notes'            => $logNotes,
+            ]);
+
+            $receipt->update([
+                'payment_status'    => 'paid',
+                'settlement_source' => 'project_cash',
+                'balance_shortage'  => 0,
+                'processed_at'      => now(),
+                'processed_by'      => $user->id,
+            ]);
+
+            DB::commit();
+
+            return back()->with('success', "Piutang Nota #{$noNota} berhasil dilunasi via Kas Proyek! Saldo kas dipotong Rp " . number_format($amount, 0, ',', '.') . '. Sisa saldo: Rp ' . number_format($balanceAfter, 0, ',', '.') . '.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal melunasi piutang nota: ' . $e->getMessage());
         }
     }
 
@@ -972,9 +1093,10 @@ class PurchaseReceiptController extends Controller
 
         DB::beginTransaction();
         try {
-            // Refund balance if paid from project cash (not talangan pribadi)
-            if (!$purchaseReceipt->is_talangan && $purchaseReceipt->payment_status === 'paid' && (float)$purchaseReceipt->total_amount > 0 && $purchaseReceipt->project_id) {
-                $project = Project::find($purchaseReceipt->project_id);
+            $refunded = false;
+            // Refund balance only if the receipt actually deducted project cash
+            if ($purchaseReceipt->deducted_project_cash && (float)$purchaseReceipt->total_amount > 0 && $purchaseReceipt->project_id) {
+                $project = Project::where('id', $purchaseReceipt->project_id)->lockForUpdate()->first();
                 if ($project) {
                     $before = (float) $project->operational_balance;
                     $after = $before + (float) $purchaseReceipt->total_amount;
@@ -990,6 +1112,7 @@ class PurchaseReceiptController extends Controller
                         'reference_number' => $purchaseReceipt->receipt_number ?? "VOID-{$purchaseReceipt->id}",
                         'notes'            => 'Pengembalian saldo kas atas penghapusan nota harian #' . ($purchaseReceipt->receipt_number ?? $purchaseReceipt->id),
                     ]);
+                    $refunded = true;
                 }
             }
 
@@ -1007,7 +1130,9 @@ class PurchaseReceiptController extends Controller
             DB::commit();
 
             return redirect()->route('purchase-receipts.index')
-                ->with('success', 'Nota Pembelian berhasil dihapus dan saldo kas dikembalikan.');
+                ->with('success', $refunded
+                    ? 'Nota Pembelian berhasil dihapus dan saldo kas dikembalikan.'
+                    : 'Nota Pembelian berhasil dihapus.');
         } catch (\Exception $e) {
             DB::rollBack();
             return back()->with('error', 'Gagal menghapus nota: ' . $e->getMessage());

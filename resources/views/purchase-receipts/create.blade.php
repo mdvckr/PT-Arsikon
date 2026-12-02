@@ -72,31 +72,35 @@
                     {{-- Status Pembayaran --}}
                     <div>
                         <label class="form-label font-semibold">Status Pembayaran Nota <span class="text-danger">*</span></label>
-                        <input type="hidden" name="payment_status" value="paid">
-                        <div class="form-control" style="background:#ecfdf5;color:#065f46;font-weight:700;display:flex;align-items:center;gap:6px;border-color:#a7f3d0;cursor:default;">
+                        <input type="hidden" name="payment_status" :value="paymentSource === 'piutang' ? 'piutang' : 'paid'">
+                        <div class="form-control" x-show="paymentSource !== 'piutang'" style="background:#ecfdf5;color:#065f46;font-weight:700;display:flex;align-items:center;gap:6px;border-color:#a7f3d0;cursor:default;">
                             <x-lucide-circle-check class="text-emerald-600" />
-                            <span>Sudah Dibayar (Lunas Lapangan)</span>
+                            <span>Potong Kas Proyek (Lunas)</span>
                         </div>
-                        <small class="text-muted" style="font-size:11px;margin-top:2px;display:block;">Belanja telah dibayarkan langsung di toko/lapangan.</small>
+                        <div class="form-control" x-show="paymentSource === 'piutang'" style="background:#fef2f2;color:#991b1b;font-weight:700;display:flex;align-items:center;gap:6px;border-color:#fca5a5;cursor:default;display:none;">
+                            <x-lucide-clock class="text-rose-600" />
+                            <span>Piutang (Belum Lunas)</span>
+                        </div>
+                        <small class="text-muted" style="font-size:11px;margin-top:2px;display:block;" x-text="paymentSource === 'piutang' ? 'Nota dicatat sebagai hutang/tempo ke toko dan belum memotong kas proyek.' : 'Belanja langsung memotong saldo kas operasional proyek.'"></small>
                     </div>
 
                     {{-- Sumber Dana Belanja --}}
                     <div>
-                        <label class="form-label font-semibold">Sumber Dana Belanja <span class="text-danger">*</span></label>
+                        <label class="form-label font-semibold">Metode Pembayaran <span class="text-danger">*</span></label>
                         <select name="payment_source" x-model="paymentSource" class="form-control" style="font-weight:600;" required>
                             <option value="project_cash">💵 Kas Operasional Proyek</option>
-                            <option value="personal_advance">👤 Talangan Pribadi (Uang Sendiri)</option>
+                            <option value="piutang">📝 Piutang (Belum Lunas / Tempo Toko)</option>
                         </select>
-                        <small class="text-muted" style="font-size:11px;margin-top:2px;display:block;">Pilih jika ditalangi staf/mandor sebelum dana pusat turun.</small>
+                        <small class="text-muted" style="font-size:11px;margin-top:2px;display:block;">Pilih Piutang jika pembelian di toko belum dibayar (bon/tempo).</small>
                     </div>
 
-                    {{-- Ditalangi Oleh (Muncul jika Talangan Pribadi) --}}
-                    <div x-show="paymentSource === 'personal_advance'" x-transition>
+                    {{-- Jatuh Tempo Piutang (Muncul jika Piutang) --}}
+                    <div x-show="paymentSource === 'piutang'" x-transition>
                         <label class="form-label font-semibold" style="color:#b45309;">
-                            Ditalangi Oleh (Nama Lengkap) <span class="text-danger">*</span>
+                            Tanggal Jatuh Tempo (Opsional)
                         </label>
-                        <input type="text" name="paid_by_name" x-model="paidByName" :required="paymentSource === 'personal_advance'" placeholder="Contoh: Mandor Joko / Pak Budi (Pelaksana)" class="form-control" style="border-color:#f59e0b;background:#fffbeb;font-weight:600;">
-                        <small class="text-muted" style="font-size:11px;margin-top:2px;display:block;color:#92400e;">Nama pemilik uang untuk pencatatan penggantian (reimburse) dari pusat.</small>
+                        <input type="date" name="due_date" x-model="dueDate" :disabled="paymentSource !== 'piutang'" class="form-control" style="border-color:#f59e0b;background:#fffbeb;font-weight:600;">
+                        <small class="text-muted" style="font-size:11px;margin-top:2px;display:block;color:#92400e;">Batas waktu pelunasan nota piutang ke toko/supplier.</small>
                     </div>
 
                     {{-- Catatan --}}
@@ -250,8 +254,8 @@
 
                             <div class="flex justify-between items-center pt-2 text-xs" style="border-top:1px dashed #cbd5e1;">
                                 <span style="color:#64748b;">
-                                    <span x-show="paymentSource === 'personal_advance'">Saldo Kas Proyek (Tetap Utuh):</span>
-                                    <span x-show="paymentSource !== 'personal_advance'">Sisa Saldo Kas Operasional:</span>
+                                    <span x-show="paymentSource === 'piutang'">Saldo Kas Proyek (Tetap Utuh):</span>
+                                    <span x-show="paymentSource !== 'piutang'">Sisa Saldo Kas Operasional:</span>
                                 </span>
                                 <span :style="remainingBalance >= 0 ? 'color:#059669;font-weight:700;' : 'color:#dc2626;font-weight:800;'" x-text="formatRupiah(remainingBalance)"></span>
                             </div>
@@ -259,14 +263,14 @@
                     </div>
                 </div>
 
-                {{-- Alert jika Talangan Pribadi: info bahwa saldo kas & topup tidak terpotong --}}
-                <div x-show="paymentSource === 'personal_advance'" class="mt-4 p-3 rounded-lg" style="background:#f0fdf4;border:1.5px solid #86efac;color:#166534;">
+                {{-- Alert jika Piutang: info bahwa saldo kas belum terpotong --}}
+                <div x-show="paymentSource === 'piutang'" class="mt-4 p-3 rounded-lg" style="background:#fef2f2;border:1.5px solid #fca5a5;color:#991b1b;">
                     <div class="flex items-start gap-2.5">
-                        <x-lucide-shield-check class="text-emerald-600 mt-0.5" style="font-size:18px;flex-shrink:0;" />
+                        <x-lucide-clock class="text-rose-600 mt-0.5" style="font-size:18px;flex-shrink:0;" />
                         <div>
-                            <strong style="font-size:13px;display:block;color:#166534;">Saldo Kas & Top-Up Pusat Terlindungi (Tidak Terpotong)</strong>
-                            <span style="font-size:12px;color:#15803d;line-height:1.4;display:block;margin-top:2px;">
-                                Karena belanja ditalangi uang pribadi (<span x-text="paidByName || 'Staf'"></span>), saldo kas operasional proyek <strong>tidak dipotong</strong> dan saldo dana Top-Up dari Kantor Pusat nantinya akan <strong>masuk 100% utuh tanpa terpotong</strong>.
+                            <strong style="font-size:13px;display:block;color:#991b1b;">Pembelian Dicatat Sebagai Piutang (Belum Memotong Kas Proyek)</strong>
+                            <span style="font-size:12px;color:#7f1d1d;line-height:1.4;display:block;margin-top:2px;">
+                                Nota akan tersimpan dengan status <strong>PIUTANG (Belum Lunas)</strong> dan saldo kas operasional proyek <strong>tidak dipotong</strong> sekarang. Pelunasan dapat dilakukan nanti lewat halaman detail nota menggunakan Kas Proyek atau Pembayaran Pusat.
                             </span>
                         </div>
                     </div>
@@ -293,7 +297,7 @@
                                 </div>
                             </div>
                             <span style="font-size:12px;color:#7c2d12;line-height:1.4;display:block;">
-                                Saldo kas proyek <strong>tidak akan menjadi negatif</strong> dan tidak dipotong sekarang. Nota tetap tersimpan dengan status <strong>MENUNGGU SALDO</strong> dan dapat diproses setelah dana kas mencukupi. (Atau ubah ke <strong>Talangan Pribadi</strong> jika ditalangi staf).
+                                Saldo kas proyek <strong>tidak akan menjadi negatif</strong> dan tidak dipotong sekarang. Nota tetap tersimpan dengan status <strong>MENUNGGU SALDO</strong> dan dapat diproses setelah dana kas mencukupi. (Atau ubah ke <strong>Piutang</strong> jika pembelian bertempo ke toko).
                             </span>
                         </div>
                     </div>
@@ -304,7 +308,7 @@
                 <a href="{{ route('purchase-receipts.index') }}" class="btn btn-light">Batal</a>
                 <button type="submit" id="submit_btn" class="btn btn-primary" style="padding:10px 24px;font-weight:700;">
                     <x-lucide-save class="me-1" />
-                    <span x-text="isBalanceInsufficient ? 'Simpan Nota (Menunggu Saldo)' : (paymentSource === 'personal_advance' ? 'Simpan Nota (Talangan Pribadi)' : 'Simpan & Potong Saldo Kas')"></span>
+                    <span x-text="paymentSource === 'piutang' ? 'Simpan Nota (Status Piutang)' : (isBalanceInsufficient ? 'Simpan Nota (Menunggu Saldo)' : 'Simpan & Potong Saldo Kas')"></span>
                 </button>
             </div>
         </form>
@@ -352,8 +356,8 @@
                 projectName: @json(old('project_name', (string)($selectedProject?->name ?? ''))),
                 globalDiscount: {{ (float) old('global_discount', 0) }},
                 shippingFee: {{ (float) old('shipping_fee', 0) }},
-                paymentSource: @json(old('payment_source', 'project_cash')),
-                paidByName: @json(old('paid_by_name', auth()->user()?->name ?? '')),
+                paymentSource: @json(old('payment_source', 'project_cash') === 'personal_advance' ? 'piutang' : old('payment_source', 'project_cash')),
+                dueDate: @json(old('due_date', '')),
                 items: @json($initialItems),
 
                 init() {
@@ -439,14 +443,14 @@
                 },
 
                 get remainingBalance() {
-                    if (this.paymentSource === 'personal_advance') {
-                        return this.currentBalance; // Saldo kas proyek tetap utuh jika ditalangi pribadi!
+                    if (this.paymentSource !== 'project_cash') {
+                        return this.currentBalance; // Saldo kas proyek tetap utuh jika Piutang!
                     }
                     return this.currentBalance - this.grandTotal;
                 },
 
                 get isBalanceInsufficient() {
-                    if (this.paymentSource === 'personal_advance') {
+                    if (this.paymentSource !== 'project_cash') {
                         return false;
                     }
                     return this.grandTotal > this.currentBalance;

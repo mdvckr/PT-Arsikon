@@ -56,10 +56,12 @@ class WeeklyPurchaseReceiptExport implements FromCollection, WithHeadings, WithM
             $items = $receipt->items;
             $itemCount = $items->count();
 
-            // Keterangan & Talangan
+            // Keterangan & Sumber Dana
             $talanganText = '';
             if ($receipt->is_talangan) {
                 $talanganText = 'Talangan: ' . ($receipt->paid_by_name ?? 'Staf Lapangan');
+            } elseif ($receipt->payment_source === 'piutang') {
+                $talanganText = $receipt->payment_source_label;
             }
             if ($receipt->notes) {
                 $talanganText .= ($talanganText ? ' | ' : '') . $receipt->notes;
