@@ -3,26 +3,25 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ $hidePrice ? 'PO Lapangan (Tanpa Harga)' : 'Pengajuan Pembayaran' }} - {{ $po->po_number }}</title>
+    <title>{{ $hidePrice ? 'Purchase Order (Tanpa Harga)' : 'Purchase Order' }} - {{ $po->po_number }}</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         body { font-family: Arial, Helvetica, sans-serif; font-size: 12px; background: #fff; color: #000; padding: 18px 24px; }
         .print-controls { position: fixed; top: 14px; right: 18px; display: flex; gap: 8px; align-items: center; z-index: 9999; background: #ffffff; padding: 6px 10px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); border: 1px solid #e2e8f0; }
         .btn-print { background: #0f172a; color: #fff; border: none; border-radius: 5px; padding: 8px 18px; font-size: 12px; cursor: pointer; font-weight: bold; display: inline-flex; align-items: center; gap: 6px; }
         .btn-print:hover { background: #1e293b; }
         .btn-close { background: #64748b; color: #fff; border: none; border-radius: 5px; padding: 8px 14px; font-size: 12px; cursor: pointer; }
         .btn-close:hover { background: #475569; }
-        .po-wrapper { border: 1.5px solid #f5a623; max-width: 760px; margin: 0 auto; position: relative; }
-        .po-header { display: flex; align-items: stretch; border-bottom: 1.5px solid #f5a623; }
+        .po-wrapper { border: 2px solid #f5a623; max-width: 760px; margin: 0 auto; position: relative; }
+        .po-header { display: flex; align-items: stretch; border-bottom: 2px solid #f5a623; }
         .header-logo-col { width: 120px; min-width: 120px; border-right: 1.5px solid #f5a623; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px 8px; }
         .header-logo-col img { max-width: 70px; max-height: 70px; object-fit: contain; }
-        .company-name-under-logo { font-size: 7.5px; text-align: center; font-weight: bold; color: #222; margin-top: 4px; line-height: 1.3; }
-        .header-info-col { flex: 1; border-right: 1.5px solid #f5a623; display: flex; flex-direction: column; justify-content: center; padding: 8px 12px; font-size: 10px; line-height: 1.6; }
-        .header-info-col .company-main { font-weight: bold; font-size: 11px; margin-bottom: 2px; }
+        .company-name-under-logo { font-size: 7.5px; text-align: center; font-weight: bold; color: #111827; margin-top: 4px; line-height: 1.3; }
+        .header-info-col { flex: 1; border-right: 1.5px solid #f5a623; display: flex; flex-direction: column; justify-content: center; padding: 8px 12px; font-size: 10px; line-height: 1.6; color: #000; }
+        .header-info-col .company-main { font-weight: bold; font-size: 11px; margin-bottom: 2px; color: #000; }
         .header-title-col { width: 200px; min-width: 200px; background: #f5a623; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px 10px; text-align: center; }
-        .header-title-col.header-title-blind { background: #334155; }
-        .doc-title { font-size: 18px; font-weight: 900; color: #ffffff; text-align: center; letter-spacing: 0.8px; text-transform: uppercase; line-height: 1.2; }
+        .doc-title { font-size: 18px; font-weight: 900; color: #ffffff; text-align: center; letter-spacing: 0.8px; text-transform: uppercase; line-height: 1.25; }
         .doc-subtitle-blind { font-size: 8.5px; font-weight: 800; color: #f1f5f9; background: rgba(0,0,0,0.25); padding: 3px 6px; border-radius: 4px; margin-top: 5px; text-transform: uppercase; letter-spacing: 0.5px; border: 1px dashed rgba(255,255,255,0.4); }
         .po-fields { border-bottom: 1.5px solid #f5a623; padding: 7px 12px; display: flex; align-items: flex-start; }
         .po-fields-left { flex: 1; padding-right: 12px; }
@@ -41,13 +40,17 @@
         
         /* === TABEL ITEM === */
         .item-table { width: 100%; border-collapse: collapse; }
-        .item-table th { background: #fff; color: #f5a623; text-align: center; font-size: 10.5px; font-weight: bold; text-transform: uppercase; padding: 5px 6px; border: 1px solid #f5a623; vertical-align: middle; }
-        .item-table td { border: 1px solid #f5a623; padding: 5px 7px; vertical-align: top; font-size: 11px; }
-        .col-no { text-align: center; width: 32px; }
-        .col-mat { min-width: 200px; }
-        .col-qty { text-align: center; width: 90px; }
-        .col-hsat { width: 130px; }
-        .col-ket { min-width: 110px; font-size: 10.5px; }
+        .item-table th { background: #fff; color: #d97706; text-align: center; font-size: 10.5px; font-weight: bold; text-transform: uppercase; padding: 5px 6px; border: 1px solid #f5a623; vertical-align: middle; }
+        .item-table .th-sub { background: #fffaf0; color: #d97706; font-size: 10px; padding: 4px 6px; }
+        .item-table td { border: 1px solid #f5a623; padding: 5px 7px; vertical-align: top; font-size: 11px; color: #000; }
+        .col-no { text-align: center; width: 30px; }
+        .col-mat { min-width: 140px; }
+        .col-spec { min-width: 105px; }
+        td.col-spec { font-size: 11px; color: #000; }
+        .col-qty { text-align: center; width: 72px; white-space: nowrap; }
+        .col-hsat { width: 108px; white-space: nowrap; }
+        .col-sub { width: 118px; white-space: nowrap; }
+        .col-ket { min-width: 90px; font-size: 11px; color: #000; }
         .empty-row td { height: 26px; }
         .po-footer-notes { border-top: 1.5px solid #f5a623; padding: 7px 12px; font-size: 11px; line-height: 1.8; }
         .dest-section { border-top: 1.5px solid #f5a623; padding: 6px 12px; font-size: 11px; line-height: 1.9; }
@@ -71,7 +74,7 @@
             justify-content: flex-end;
             align-items: center;
         }
-        .sign-person-name { font-size: 10px; color: #333; line-height: 1.2; margin-bottom: 2px; }
+        .sign-person-name { font-size: 10px; color: #000; line-height: 1.2; margin-bottom: 2px; }
         .sign-name { border-top: 1px solid #f5a623; padding-top: 3px; font-size: 10.5px; color: #000; }
 
         .blind-watermark {
@@ -79,8 +82,17 @@
         }
 
         @media print {
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+                color-adjust: exact !important;
+            }
             .print-controls { display: none !important; }
             body { padding: 4px 8px; }
+            .header-title-col { background-color: #f5a623 !important; }
+            .doc-title { color: #ffffff !important; }
+            .item-table .th-sub,
+            .item-table tfoot tr { background-color: #fffaf0 !important; }
             @page { size: A4 portrait; margin: 8mm 10mm; }
         }
     </style>
@@ -129,10 +141,15 @@
         $proyek       = $projectModel?->name ?? $po->deliveryWarehouse?->name ?? '-';
         $alamatProyek = $po->deliveryWarehouse?->address 
             ?: ($projectModel?->location ?: ($po->deliveryWarehouse?->name ?? '-'));
-        $items        = $po->items;
-        $minRows      = 6;
-        $emptyRows    = max(0, $minRows - $items->count());
-        $grandTotal   = $hidePrice ? 0.0 : (float) $po->total_amount;
+        $items             = $po->items;
+        $minRows           = 6;
+        $emptyRows         = max(0, $minRows - $items->count());
+        $ppnRatePrintLabel = $hidePrice ? '0%' : $po->ppn_rate_summary_label;
+        $subtotalPrint     = $hidePrice ? 0.0 : (float) $po->effective_subtotal_amount;
+        $dppPrint          = $hidePrice ? 0.0 : (float) $po->effective_dpp_amount;
+        $nonPpnPrint       = $hidePrice ? 0.0 : (float) $po->effective_non_ppn_subtotal;
+        $ppnPrint          = $hidePrice ? 0.0 : (float) ($po->ppn_amount ?? 0);
+        $grandTotal        = $hidePrice ? 0.0 : (float) $po->total_amount;
     @endphp
 
     <div class="po-wrapper">
@@ -148,8 +165,8 @@
                 <div>Alamat : Jl. Pasir Luhur, No.1,</div>
                 <div>Taraman Sinduharjo, Ngaglik, Sleman</div>
             </div>
-            <div class="header-title-col {{ $hidePrice ? 'header-title-blind' : '' }}">
-                <div class="doc-title">{!! $hidePrice ? 'PURCHASE<br>ORDER' : 'PENGAJUAN<br>PEMBAYARAN' !!}</div>
+            <div class="header-title-col">
+                <div class="doc-title">PURCHASE<br>ORDER</div>
             </div>
         </div>
 
@@ -185,12 +202,16 @@
         <table class="item-table">
             <thead>
                 <tr>
-                    <th class="col-no">NO</th>
-                    <th class="col-mat">JENIS MATERIAL & SPESIFIKASI</th>
-                    <th class="col-qty">JUMLAH</th>
-                    <th class="col-hsat">HARGA<br>SATUAN</th>
-                    <th style="width: 110px;">SUBTOTAL</th>
-                    <th class="col-ket">CATATAN / KET</th>
+                    <th class="col-no" rowspan="2">NO</th>
+                    <th colspan="2">DESKRIPSI BARANG / MATERIAL</th>
+                    <th class="col-qty" rowspan="2">JUMLAH</th>
+                    <th class="col-hsat" rowspan="2">HARGA<br>SATUAN</th>
+                    <th class="col-sub" rowspan="2">SUBTOTAL</th>
+                    <th class="col-ket" rowspan="2">CATATAN / KET</th>
+                </tr>
+                <tr>
+                    <th class="th-sub col-mat">NAMA MATERIAL</th>
+                    <th class="th-sub col-spec">SPESIFIKASI</th>
                 </tr>
             </thead>
             <tbody>
@@ -204,10 +225,8 @@
                     <td class="col-no">{{ $idx + 1 }}.</td>
                     <td class="col-mat">
                         <strong>{{ $item->displayName() }}</strong>
-                        @if($item->isCustom())
-                            <br><small style="color:#b45309;font-weight:bold;">(Barang Khusus / Non-Katalog)</small>
-                        @endif
                     </td>
+                    <td class="col-spec">{{ $item->displaySpecification() ?? '-' }}</td>
                     <td class="col-qty">
                         <strong>{{ format_quantity($item->quantity) }}</strong>
                         {{ $item->displayUnit() }}
@@ -215,27 +234,74 @@
                     <td class="col-hsat" style="text-align: right; color: {{ $hidePrice ? '#64748b' : '#000000' }};">
                         Rp {{ number_format($unitPrice, 0, ',', '.') }}
                     </td>
-                    <td style="text-align: right; font-weight: 600; color: {{ $hidePrice ? '#64748b' : '#000000' }};">
+                    <td class="col-sub" style="text-align: right; font-weight: 600; color: {{ $hidePrice ? '#64748b' : '#000000' }};">
                         Rp {{ number_format($sub, 0, ',', '.') }}
                     </td>
-                    <td class="col-ket">{{ $item->notes ?? '-' }}</td>
+                    <td class="col-ket">
+                        {{ $item->displayNotes() ?? '-' }}
+                        @if(!$hidePrice)
+                            @php
+                                $itemTaxed = (bool) ($item->is_ppn ?? false) && ($item->ppn_method ?? 'none') !== 'none';
+                            @endphp
+                            <div style="font-size:7.5pt; color:#475569; margin-top:2px;">
+                                @if($itemTaxed)
+                                    [PPN {{ format_quantity($item->ppn_rate) }}% {{ $item->ppn_method === 'include' ? 'Incl' : 'Excl' }}: Rp {{ number_format($item->ppn_amount ?? 0, 0, ',', '.') }}]
+                                @else
+                                    [Non-PPN: Rp 0]
+                                @endif
+                            </div>
+                        @endif
+                    </td>
                 </tr>
                 @endforeach
                 @for($e = 0; $e < $emptyRows; $e++)
                 <tr class="empty-row">
                     <td class="col-no"></td>
                     <td class="col-mat"></td>
+                    <td class="col-spec"></td>
                     <td class="col-qty"></td>
                     <td class="col-hsat"></td>
-                    <td></td>
+                    <td class="col-sub"></td>
                     <td class="col-ket"></td>
                 </tr>
                 @endfor
             </tbody>
             <tfoot>
+                @if(!$hidePrice)
+                <tr style="background:#fffdf8;">
+                    <td colspan="5" style="text-align: right; font-weight: bold; padding: 4px 8px; border: 1px solid #f5a623; color: #334155; font-size: 9pt;">TOTAL SUBTOTAL SELURUH BARANG :</td>
+                    <td style="text-align: right; font-weight: bold; padding: 4px 8px; border: 1px solid #f5a623; white-space: nowrap; color: #000000; font-size: 9pt;">
+                        Rp {{ number_format($subtotalPrint, 0, ',', '.') }}
+                    </td>
+                    <td style="border: 1px solid #f5a623;"></td>
+                </tr>
+                <tr style="background:#fffdf8;">
+                    <td colspan="5" style="text-align: right; font-weight: bold; padding: 4px 8px; border: 1px solid #f5a623; color: #334155; font-size: 9pt;">TOTAL DPP BARANG KENA PPN :</td>
+                    <td style="text-align: right; font-weight: bold; padding: 4px 8px; border: 1px solid #f5a623; white-space: nowrap; color: #000000; font-size: 9pt;">
+                        Rp {{ number_format($dppPrint, 0, ',', '.') }}
+                    </td>
+                    <td style="border: 1px solid #f5a623;"></td>
+                </tr>
+                <tr style="background:#fffdf8;">
+                    <td colspan="5" style="text-align: right; font-weight: bold; padding: 4px 8px; border: 1px solid #f5a623; color: #334155; font-size: 9pt;">
+                        TOTAL PPN ({{ $ppnRatePrintLabel }}) :
+                    </td>
+                    <td style="text-align: right; font-weight: bold; padding: 4px 8px; border: 1px solid #f5a623; white-space: nowrap; color: #000000; font-size: 9pt;">
+                        Rp {{ number_format($ppnPrint, 0, ',', '.') }}
+                    </td>
+                    <td style="border: 1px solid #f5a623;"></td>
+                </tr>
+                <tr style="background:#fffdf8;">
+                    <td colspan="5" style="text-align: right; font-weight: bold; padding: 4px 8px; border: 1px solid #f5a623; color: #334155; font-size: 9pt;">TOTAL BARANG TIDAK KENA PPN :</td>
+                    <td style="text-align: right; font-weight: bold; padding: 4px 8px; border: 1px solid #f5a623; white-space: nowrap; color: #000000; font-size: 9pt;">
+                        Rp {{ number_format($nonPpnPrint, 0, ',', '.') }}
+                    </td>
+                    <td style="border: 1px solid #f5a623;"></td>
+                </tr>
+                @endif
                 <tr style="background:#fffaf0;">
-                    <td colspan="4" style="text-align: right; font-weight: bold; padding: 6px 8px; border: 1px solid #f5a623;">TOTAL :</td>
-                    <td style="text-align: right; font-weight: 900; border: 1px solid #f5a623; color: {{ $hidePrice ? '#64748b' : '#000000' }};">
+                    <td colspan="5" style="text-align: right; font-weight: bold; padding: 6px 8px; border: 1px solid #f5a623;">TOTAL KESELURUHAN :</td>
+                    <td style="text-align: right; font-weight: 900; border: 1px solid #f5a623; white-space: nowrap; color: {{ $hidePrice ? '#64748b' : '#000000' }};">
                         Rp {{ number_format($grandTotal, 0, ',', '.') }}
                     </td>
                     <td style="border: 1px solid #f5a623;"></td>

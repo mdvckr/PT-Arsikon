@@ -571,15 +571,9 @@
                         <td class="col-target">{{ $order->expected_delivery ? $order->expected_delivery->format('d/m/Y') : '-' }}</td>
                         <td class="col-sup">
                             <strong>{{ $order->display_supplier_name ?? $order->supplier?->name ?? '-' }}</strong>
-                            @if($order->contact_person)
-                                <div style="font-size:6.5pt;color:#64748b;">CP: {{ $order->contact_person }}</div>
-                            @endif
                         </td>
                         <td class="col-proyek">
                             <strong>{{ $projectTarget }}</strong>
-                            @if($order->deliveryWarehouse && $order->deliveryWarehouse->name !== $projectTarget)
-                                <div style="font-size:6.5pt;color:#64748b;">Gudang: {{ $order->deliveryWarehouse->name }}</div>
-                            @endif
                         </td>
                         <td class="col-items">
                             @if($order->items && $order->items->isNotEmpty())
@@ -599,6 +593,12 @@
                                 <div style="font-size:6pt;color:#94a3b8;font-style:italic;">(Dirahasiakan)</div>
                             @else
                                 <strong style="color:#0f172a;">Rp {{ number_format($order->total_amount, 0, ',', '.') }}</strong>
+                                @if($order->hasTaxableItems())
+                                    <div style="font-size:6.2pt;color:#475569;margin-top:2px;line-height:1.25;">
+                                        DPP: Rp {{ number_format($order->effective_dpp_amount, 0, ',', '.') }}<br>
+                                        PPN {{ $order->ppn_rate_summary_label }}: Rp {{ number_format($order->ppn_amount ?? 0, 0, ',', '.') }}
+                                    </div>
+                                @endif
                             @endif
                         </td>
                         <td class="col-status">

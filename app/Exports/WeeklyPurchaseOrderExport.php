@@ -122,7 +122,20 @@ class WeeklyPurchaseOrderExport implements FromCollection, WithHeadings, WithMap
                 $projectName = $po->project ? $po->project->name : ($po->deliveryWarehouse ? $po->deliveryWarehouse->name : '-');
                 $poTotal = $this->isBlind ? 0.0 : (float) $po->total_amount;
                 $weekTotalAmount += $poTotal;
-                $notes = $po->notes ?: '-';
+                $notes = $po->notes ?: '';
+                if (!$this->isBlind && $po->hasTaxableItems()) {
+                    $ppnNote = sprintf(
+                        'PPN (%s): DPP Rp %s | PPN Rp %s | Non-PPN Rp %s',
+                        $po->ppn_rate_summary_label,
+                        number_format($po->effective_dpp_amount, 0, ',', '.'),
+                        number_format((float) ($po->ppn_amount ?? 0), 0, ',', '.'),
+                        number_format($po->effective_non_ppn_subtotal, 0, ',', '.')
+                    );
+                    $notes = $notes !== '' ? ($notes . "\n" . $ppnNote) : $ppnNote;
+                }
+                if ($notes === '') {
+                    $notes = '-';
+                }
 
                 // Handle Photo / Drawing
                 $photoCellText = '-';

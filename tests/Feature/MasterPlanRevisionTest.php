@@ -82,7 +82,7 @@ class MasterPlanRevisionTest extends TestCase
         $this->poProyekOther->warehouses()->sync([$whB->id]);
     }
 
-    public function test_po_pusat_print_shows_pengajuan_pembayaran_and_direktur_signature(): void
+    public function test_po_pusat_print_shows_purchase_order_and_direktur_signature(): void
     {
         $supplier = Supplier::create(['name' => 'PT Semen Nusantara', 'code' => 'SUP-1']);
         $po = PurchaseOrder::create([
@@ -97,8 +97,8 @@ class MasterPlanRevisionTest extends TestCase
         $response = $this->actingAs($this->poPusat)->get(route('purchase-orders.print', $po));
 
         $response->assertStatus(200);
-        $response->assertSee('PENGAJUAN');
-        $response->assertSee('PEMBAYARAN');
+        $response->assertSee('PURCHASE');
+        $response->assertSee('ORDER');
         $response->assertSee('DIREKTUR');
         $response->assertDontSee('>Direksi<');
     }

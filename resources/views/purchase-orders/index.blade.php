@@ -21,7 +21,7 @@
                 <span>Export Excel PO</span>
             </button>
 
-            <a href="{{ route('purchase-orders.weekly-report') }}" 
+            <a href="{{ route('purchase-orders.weekly-report', array_filter(['project_id' => request('project_id')])) }}" 
                target="_blank" 
                class="btn btn-secondary border shadow-sm flex items-center gap-1.5 font-semibold text-slate-800"
                style="background:#f8fafc;border-color:#cbd5e1;border-radius:6px;padding:6px 12px;font-size:13px;"
@@ -62,6 +62,15 @@
                 </button>
 
                 
+                <select name="project_id" class="form-control" style="width:185px;padding:6px 10px;font-size:13px;" onchange="this.form.submit()">
+                    <option value="">Semua Proyek</option>
+                    @foreach($projects as $proj)
+                        <option value="{{ $proj->id }}" {{ request('project_id') == $proj->id ? 'selected' : '' }}>
+                            {{ $proj->name }}
+                        </option>
+                    @endforeach
+                </select>
+
                 <select name="status" class="form-control" style="width:175px;padding:6px 10px;font-size:13px;" onchange="this.form.submit()">
                     <option value="">Semua Status</option>
                     <option value="sent" {{ request('status') === 'sent' ? 'selected' : '' }}>Menunggu Pengiriman</option>
@@ -75,7 +84,7 @@
                 <input type="date" name="date" value="{{ request('date') }}" class="form-control" style="width:160px;padding:6px 10px;font-size:13px;" title="Filter Tanggal Tertentu" onchange="this.form.submit()">
 
 
-                @if(request('date') || request('status') || request('search'))
+                @if(request('date') || request('status') || request('search') || request('project_id'))
                     <a href="{{ route('purchase-orders.index') }}" class="btn btn-light btn-sm" title="Reset Filter">
                         <x-lucide-x class="me-1" /> Reset
                     </a>
@@ -230,6 +239,11 @@
                                             <strong class="text-primary" style="font-size:13px;">
                                                 Rp {{ number_format($po->total_amount, 0, ',', '.') }}
                                             </strong>
+                                            @if($po->hasTaxableItems())
+                                                <div class="text-muted" style="font-size:10.5px;">
+                                                    PPN {{ $po->ppn_rate_summary_label }} (Rp {{ number_format($po->ppn_amount ?? 0, 0, ',', '.') }})
+                                                </div>
+                                            @endif
                                             @php
                                                 $totalNota = $po->receipts ? $po->receipts->sum('total_amount') : 0;
                                             @endphp
@@ -352,7 +366,7 @@
                             <option value="">Semua Proyek</option>
                             @if(isset($projects))
                                 @foreach($projects as $p)
-                                    <option value="{{ $p->id }}">{{ $p->name }}</option>
+                                    <option value="{{ $p->id }}" {{ request('project_id') == $p->id ? 'selected' : '' }}>{{ $p->name }}</option>
                                 @endforeach
                             @endif
                         </select>

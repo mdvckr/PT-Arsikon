@@ -355,15 +355,9 @@
                     <td class="col-target">{{ $order->expected_delivery ? $order->expected_delivery->format('d/m/Y') : '-' }}</td>
                     <td class="col-sup">
                         <strong>{{ $order->display_supplier_name ?? $order->supplier?->name ?? '-' }}</strong>
-                        @if($order->contact_person)
-                            <div style="font-size:6pt;color:#64748b;">CP: {{ $order->contact_person }}</div>
-                        @endif
                     </td>
                     <td class="col-proyek">
                         <strong>{{ $projectTarget }}</strong>
-                        @if($order->deliveryWarehouse && $order->deliveryWarehouse->name !== $projectTarget)
-                            <div style="font-size:6pt;color:#64748b;">Gdg: {{ $order->deliveryWarehouse->name }}</div>
-                        @endif
                     </td>
                     <td class="col-items">
                         @if($order->items && $order->items->isNotEmpty())
@@ -381,6 +375,12 @@
                             <span style="color:#64748b;">Rp 0</span>
                         @else
                             <strong>Rp {{ number_format($order->total_amount, 0, ',', '.') }}</strong>
+                            @if($order->hasTaxableItems())
+                                <div style="font-size:5.8pt;color:#475569;margin-top:1px;line-height:1.2;">
+                                    DPP: Rp {{ number_format($order->effective_dpp_amount, 0, ',', '.') }}<br>
+                                    PPN {{ $order->ppn_rate_summary_label }}: Rp {{ number_format($order->ppn_amount ?? 0, 0, ',', '.') }}
+                                </div>
+                            @endif
                         @endif
                     </td>
                     <td class="col-status">

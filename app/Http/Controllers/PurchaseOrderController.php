@@ -39,16 +39,21 @@ class PurchaseOrderController extends Controller
         $query = PurchaseOrder::with([
             'supplier',
             'creator',
-            'materialRequest',
+            'deliveryWarehouse.project',
+            'materialRequest.toWarehouse.project',
             'procurementRequest',
             'items.material.unit',
-            'items.materialRequestItem.materialRequest',
+            'items.materialRequestItem.materialRequest.toWarehouse.project',
             'receipts',
             'goodsReceipts'
         ]);
 
         if ($request->status) {
             $query->where('status', $request->status);
+        }
+
+        if ($request->filled('project_id')) {
+            $query->filterProject($request->query('project_id'));
         }
 
         if ($request->search) {
@@ -147,7 +152,7 @@ class PurchaseOrderController extends Controller
                     'custom_item_type' => $it->custom_item_type,
                     'unit'             => $it->displayUnit(),
                     'quota'            => round($sisa, 2),
-                    'notes'            => $it->notes,
+                    'notes'            => $it->displayNotes(),
                     'price'            => (float) ($it->material?->unit_price ?? 0),
                     'mr_num'           => $mr->request_number,
                     'warehouse'        => $mr->toWarehouse?->project?->name ?? $mr->toWarehouse?->name ?? 'Proyek',
@@ -222,6 +227,8 @@ class PurchaseOrderController extends Controller
             'risk_bearer'                      => 'nullable|in:vendor,buyer',
             'order_date'                       => 'required|date',
             'expected_delivery'                => 'nullable|date|after_or_equal:order_date',
+            'ppn_method'                       => 'nullable|in:exclude,include,mixed,none',
+            'ppn_rate'                         => 'nullable|numeric|min:0|max:100',
             'terms'                            => 'nullable|string',
 'payment_condition' => 'nullable|in:unpaid,dp,paid',
             'dp_amount'                        => 'nullable|numeric|min:0',
@@ -237,6 +244,9 @@ class PurchaseOrderController extends Controller
             'items.*.procurement_request_item_id' => 'nullable|exists:procurement_request_items,id',
             'items.*.quantity'                 => 'required|numeric|min:0.01',
             'items.*.unit_price'               => 'required|numeric|min:0',
+            'items.*.is_ppn'                   => 'nullable|boolean',
+            'items.*.ppn_method'               => 'nullable|in:exclude,include,none',
+            'items.*.ppn_rate'                 => 'nullable|numeric|min:0|max:100',
             'items.*.notes'                    => 'nullable|string|max:500',
             'items.*.schedules'                => 'nullable|array',
             'items.*.schedules.*.stage_label'  => 'nullable|string|max:100',
@@ -408,39 +418,48 @@ class PurchaseOrderController extends Controller
         if ($paymentCondition !== 'dp') {
             $dpAmount = 0.0;
         }
-        $totalAmountInput = collect($request->input('items', []))->sum(fn($i) => (float) ($i['quantity'] ?? 0) * (float) ($i['unit_price'] ?? 0));
+
+        $resolvedItemsTax = $this->resolveAndValidateItemsTax($validated['items'], $validated);
+        $taxPreview = PurchaseOrder::aggregateTaxSummaryFromItems($resolvedItemsTax);
+        $totalAmountInput = $taxPreview['total_amount'];
+
         if ($paymentCondition === 'dp' && ($dpAmount <= 0 || $dpAmount > $totalAmountInput + 0.001)) {
             return back()->withInput()->withErrors([
                 'dp_amount' => 'Nominal DP harus lebih dari 0 dan tidak boleh melebihi total PO (Rp ' . number_format($totalAmountInput, 0, ',', '.') . ').'
             ]);
         }
 
-        $po = DB::transaction(function () use ($validated, $supplierId, $supplierName, $deliveryWarehouseId, $materialRequestId, $attachmentPath, $paymentCondition, $dpAmount) {
+        $po = DB::transaction(function () use ($validated, $supplierId, $supplierName, $deliveryWarehouseId, $materialRequestId, $attachmentPath, $paymentCondition, $dpAmount, $resolvedItemsTax, $taxPreview) {
             $po = PurchaseOrder::create([
-                'supplier_id'           => $supplierId,
-                'supplier_name'         => $supplierName,
-                'contact_person'        => !empty(trim($validated['contact_person'] ?? '')) ? trim($validated['contact_person']) : null,
-                'material_request_id'   => $materialRequestId,
-                'procurement_request_id'=> $validated['procurement_request_id'] ?? null,
-                'delivery_warehouse_id' => $deliveryWarehouseId,
-                'risk_bearer'           => $validated['risk_bearer'] ?? 'vendor',
-                'created_by'            => auth()->id(),
-                'approved_by'           => auth()->id(),
-                'approved_at'           => now(),
-                'status'                => 'sent',
-                'order_date'            => $validated['order_date'],
-                'expected_delivery'     => $validated['expected_delivery'] ?? null,
-                'terms'                 => $validated['terms'] ?? null,
-                'payment_condition'     => $paymentCondition,
-                'dp_amount'             => $dpAmount,
-                'notes'                 => $validated['notes'] ?? null,
-                'attachment_path'       => $attachmentPath,
+                'supplier_id'             => $supplierId,
+                'supplier_name'           => $supplierName,
+                'contact_person'          => !empty(trim($validated['contact_person'] ?? '')) ? trim($validated['contact_person']) : null,
+                'material_request_id'     => $materialRequestId,
+                'procurement_request_id'  => $validated['procurement_request_id'] ?? null,
+                'delivery_warehouse_id'   => $deliveryWarehouseId,
+                'risk_bearer'             => $validated['risk_bearer'] ?? 'vendor',
+                'created_by'              => auth()->id(),
+                'approved_by'             => auth()->id(),
+                'approved_at'             => now(),
+                'status'                  => 'sent',
+                'order_date'              => $validated['order_date'],
+                'expected_delivery'       => $validated['expected_delivery'] ?? null,
+                'ppn_method'              => $taxPreview['ppn_method'],
+                'ppn_rate'                => $taxPreview['ppn_rate'],
+                'subtotal_amount'         => $taxPreview['subtotal_amount'],
+                'dpp_amount'              => $taxPreview['dpp_amount'],
+                'ppn_amount'              => $taxPreview['ppn_amount'],
+                'non_ppn_subtotal_amount' => $taxPreview['non_ppn_subtotal_amount'],
+                'total_amount'            => $taxPreview['total_amount'],
+                'terms'                   => $validated['terms'] ?? null,
+                'payment_condition'       => $paymentCondition,
+                'dp_amount'               => $dpAmount,
+                'notes'                   => $validated['notes'] ?? null,
+                'attachment_path'         => $attachmentPath,
             ]);
 
-            $total = 0;
-            foreach ($validated['items'] as $item) {
-                $subtotal = (float)$item['quantity'] * (float)$item['unit_price'];
-                $total += $subtotal;
+            foreach ($validated['items'] as $idx => $item) {
+                $itemTax = $resolvedItemsTax[$idx];
 
                 $customName = !empty($item['custom_item_name']) ? trim($item['custom_item_name']) : null;
                 $customUnit = !empty($item['custom_item_unit']) ? trim($item['custom_item_unit']) : null;
@@ -489,7 +508,13 @@ class PurchaseOrderController extends Controller
                     'procurement_request_item_id' => $prItemId,
                     'quantity'                    => $item['quantity'],
                     'unit_price'                  => $item['unit_price'],
-                    'subtotal'                    => $subtotal,
+                    'subtotal'                    => $itemTax['subtotal'],
+                    'is_ppn'                      => $itemTax['is_ppn'],
+                    'ppn_method'                  => $itemTax['ppn_method'],
+                    'ppn_rate'                    => $itemTax['ppn_rate'],
+                    'dpp_amount'                  => $itemTax['dpp_amount'],
+                    'ppn_amount'                  => $itemTax['ppn_amount'],
+                    'total_price'                 => $itemTax['total_price'],
                     'unit'                        => $customUnit,
                     'notes'                       => !empty($item['notes']) ? trim($item['notes']) : null,
                 ]);
@@ -516,7 +541,7 @@ class PurchaseOrderController extends Controller
                     ]);
                 }
             }
-            $po->update(['total_amount' => $total]);
+            $po->update($taxPreview);
 
             if ($po->procurement_request_id) {
                 $pr = ProcurementRequest::where('id', $po->procurement_request_id)->lockForUpdate()->first();
@@ -537,8 +562,7 @@ class PurchaseOrderController extends Controller
         });
 
         return redirect()->route('purchase-orders.show', $po)
-            ->with('success', "PO #{$po->po_number} berhasil dibuat.")
-            ->with('success', $msg);
+            ->with('success', "PO #{$po->po_number} berhasil dibuat.");
     }
 
     public function show(PurchaseOrder $purchaseOrder)
@@ -575,22 +599,7 @@ class PurchaseOrderController extends Controller
         // Keamanan Blind PO / Hidden Harga di Backend:
         // Jika user tidak berhak melihat harga, hilangkan seluruh nominal harga dari model & relasi sebelum dikirim ke View/JSON
         if (!$userCanViewPrice) {
-            $purchaseOrder->total_amount = 0;
-            $purchaseOrder->subtotal = 0;
-            $purchaseOrder->tax_amount = 0;
-            $purchaseOrder->discount_amount = 0;
-            if ($purchaseOrder->items) {
-                foreach ($purchaseOrder->items as $item) {
-                    $item->unit_price = 0;
-                    $item->subtotal = 0;
-                    $item->total_price = 0;
-                }
-            }
-            if ($purchaseOrder->payments) {
-                foreach ($purchaseOrder->payments as $payment) {
-                    $payment->amount = 0;
-                }
-            }
+            $this->maskPurchaseOrderPrices($purchaseOrder);
         }
 
         // Self-healing: Sinkronisasi status PO ke 'received' jika seluruh item telah diterima
@@ -694,7 +703,7 @@ class PurchaseOrderController extends Controller
                     'custom_item_type' => $it->custom_item_type,
                     'unit'             => $it->displayUnit(),
                     'quota'            => round(max(0, $sisa), 2),
-                    'notes'            => $it->notes,
+                    'notes'            => $it->displayNotes(),
                     'price'            => (float) ($it->material?->unit_price ?? 0),
                     'mr_num'           => $mr->request_number,
                     'warehouse'        => $mr->toWarehouse?->project?->name ?? $mr->toWarehouse?->name ?? 'Proyek',
@@ -763,6 +772,8 @@ class PurchaseOrderController extends Controller
             'risk_bearer'                      => 'nullable|in:vendor,buyer',
             'order_date'                       => 'required|date',
             'expected_delivery'                => 'nullable|date|after_or_equal:order_date',
+            'ppn_method'                       => 'nullable|in:exclude,include,mixed,none',
+            'ppn_rate'                         => 'nullable|numeric|min:0|max:100',
             'terms'                            => 'nullable|string',
 'payment_condition' => 'nullable|in:unpaid,dp,paid',
             'dp_amount'                        => 'nullable|numeric|min:0',
@@ -778,6 +789,9 @@ class PurchaseOrderController extends Controller
             'items.*.procurement_request_item_id' => 'nullable|exists:procurement_request_items,id',
             'items.*.quantity'                 => 'required|numeric|min:0.01',
             'items.*.unit_price'               => 'required|numeric|min:0',
+            'items.*.is_ppn'                   => 'nullable|boolean',
+            'items.*.ppn_method'               => 'nullable|in:exclude,include,none',
+            'items.*.ppn_rate'                 => 'nullable|numeric|min:0|max:100',
             'items.*.notes'                    => 'nullable|string|max:500',
             'items.*.schedules'                => 'nullable|array',
             'items.*.schedules.*.stage_label'  => 'nullable|string|max:100',
@@ -814,7 +828,10 @@ class PurchaseOrderController extends Controller
         if ($paymentCondition !== 'dp') {
             $dpAmount = 0.0;
         }
-        $totalAmountUpdate = collect($request->input('items', []))->sum(fn($i) => (float) ($i['quantity'] ?? 0) * (float) ($i['unit_price'] ?? 0));
+
+        $resolvedItemsTax = $this->resolveAndValidateItemsTax($validated['items'], $validated);
+        $taxUpdatePreview = PurchaseOrder::aggregateTaxSummaryFromItems($resolvedItemsTax);
+        $totalAmountUpdate = $taxUpdatePreview['total_amount'];
         if ($totalAmountUpdate <= 0) {
             $totalAmountUpdate = (float) ($purchaseOrder->total_amount ?? 0);
         }
@@ -824,7 +841,7 @@ class PurchaseOrderController extends Controller
             ]);
         }
 
-        $po = DB::transaction(function () use ($validated, $supplierId, $supplierName, $deliveryWarehouseId, $purchaseOrder, $newAttachmentPath, $paymentCondition, $dpAmount) {
+        $po = DB::transaction(function () use ($validated, $supplierId, $supplierName, $deliveryWarehouseId, $purchaseOrder, $newAttachmentPath, $paymentCondition, $dpAmount, $resolvedItemsTax, $taxUpdatePreview) {
             $po = PurchaseOrder::where('id', $purchaseOrder->id)->lockForUpdate()->firstOrFail();
 
             // 1. Kembalikan kuota sebelumnya pada item MR & PR
@@ -971,9 +988,16 @@ class PurchaseOrderController extends Controller
                 'procurement_request_id' => $validated['procurement_request_id'] ?? null,
                 'delivery_warehouse_id'  => $deliveryWarehouseId,
                 'risk_bearer'            => $validated['risk_bearer'] ?? ($po->risk_bearer ?? 'vendor'),
-                'order_date'             => $validated['order_date'],
-                'expected_delivery'      => $validated['expected_delivery'] ?? null,
-                'terms'                  => $validated['terms'] ?? null,
+                'order_date'              => $validated['order_date'],
+                'expected_delivery'       => $validated['expected_delivery'] ?? null,
+                'ppn_method'              => $taxUpdatePreview['ppn_method'],
+                'ppn_rate'                => $taxUpdatePreview['ppn_rate'],
+                'subtotal_amount'         => $taxUpdatePreview['subtotal_amount'],
+                'dpp_amount'              => $taxUpdatePreview['dpp_amount'],
+                'ppn_amount'              => $taxUpdatePreview['ppn_amount'],
+                'non_ppn_subtotal_amount' => $taxUpdatePreview['non_ppn_subtotal_amount'],
+                'total_amount'            => $taxUpdatePreview['total_amount'],
+                'terms'                   => $validated['terms'] ?? null,
                 'payment_condition'      => $paymentCondition,
                 'dp_amount'              => $dpAmount,
                 'notes'                  => $validated['notes'] ?? null,
@@ -997,10 +1021,8 @@ class PurchaseOrderController extends Controller
                 $oldPoItem->delete();
             }
 
-            $total = 0;
-            foreach ($validated['items'] as $item) {
-                $subtotal = (float)$item['quantity'] * (float)$item['unit_price'];
-                $total += $subtotal;
+            foreach ($validated['items'] as $idx => $item) {
+                $itemTax = $resolvedItemsTax[$idx];
 
                 $customName = !empty($item['custom_item_name']) ? trim($item['custom_item_name']) : null;
                 $customUnit = !empty($item['custom_item_unit']) ? trim($item['custom_item_unit']) : null;
@@ -1040,7 +1062,13 @@ class PurchaseOrderController extends Controller
                     'procurement_request_item_id' => $prItemId,
                     'quantity'                    => $item['quantity'],
                     'unit_price'                  => $item['unit_price'],
-                    'subtotal'                    => $subtotal,
+                    'subtotal'                    => $itemTax['subtotal'],
+                    'is_ppn'                      => $itemTax['is_ppn'],
+                    'ppn_method'                  => $itemTax['ppn_method'],
+                    'ppn_rate'                    => $itemTax['ppn_rate'],
+                    'dpp_amount'                  => $itemTax['dpp_amount'],
+                    'ppn_amount'                  => $itemTax['ppn_amount'],
+                    'total_price'                 => $itemTax['total_price'],
                     'unit'                        => $customUnit,
                     'notes'                       => !empty($item['notes']) ? trim($item['notes']) : null,
                 ]);
@@ -1068,7 +1096,7 @@ class PurchaseOrderController extends Controller
                 }
             }
 
-            $po->update(['total_amount' => $total]);
+            $po->update($taxUpdatePreview);
 
             // Sinkronkan status PR induk
             $prsToUpdate = array_filter(array_unique([$oldPrId, $po->procurement_request_id]));
@@ -1126,21 +1154,103 @@ class PurchaseOrderController extends Controller
 
         // Keamanan Blind PO di Backend: Sembunyikan harga langsung di level controller
         if ($hidePrice) {
-            $purchaseOrder->total_amount = 0;
-            $purchaseOrder->subtotal = 0;
-            $purchaseOrder->tax_amount = 0;
-            $purchaseOrder->discount_amount = 0;
-            if ($purchaseOrder->items) {
-                foreach ($purchaseOrder->items as $item) {
-                    $item->unit_price = 0;
-                    $item->subtotal = 0;
-                    $item->total_price = 0;
-                }
-            }
+            $this->maskPurchaseOrderPrices($purchaseOrder);
         }
 
         $po = $purchaseOrder;
         return view('purchase-orders.print', compact('po', 'hidePrice', 'isBlind', 'userCanViewPrice'));
+    }
+
+    /**
+     * Resolve dan validasi rincian PPN per item dengan fallback kompatibilitas header PO.
+     */
+    private function resolveAndValidateItemsTax(array $items, array $validated): array
+    {
+        $headerMethod = $validated['ppn_method'] ?? PurchaseOrder::PPN_NONE;
+        $headerRate   = ($headerMethod === PurchaseOrder::PPN_NONE)
+            ? 0.0
+            : (float) ($validated['ppn_rate'] ?? config('tax.default_ppn_rate', 11));
+
+        $resolved = [];
+        foreach ($items as $idx => $item) {
+            $hasPerItemFlag   = array_key_exists('is_ppn', $item);
+            $hasPerItemMethod = array_key_exists('ppn_method', $item) && $item['ppn_method'] !== null && $item['ppn_method'] !== '';
+
+            if ($hasPerItemFlag || $hasPerItemMethod) {
+                $isPpn = $hasPerItemFlag
+                    ? filter_var($item['is_ppn'], FILTER_VALIDATE_BOOLEAN)
+                    : in_array($item['ppn_method'] ?? '', [PurchaseOrder::PPN_EXCLUDE, PurchaseOrder::PPN_INCLUDE], true);
+
+                if (!$hasPerItemFlag && ($item['ppn_method'] ?? '') === PurchaseOrder::PPN_NONE) {
+                    $isPpn = false;
+                }
+
+                $method = $isPpn
+                    ? (in_array($item['ppn_method'] ?? '', [PurchaseOrder::PPN_EXCLUDE, PurchaseOrder::PPN_INCLUDE], true)
+                        ? $item['ppn_method']
+                        : PurchaseOrder::PPN_EXCLUDE)
+                    : PurchaseOrder::PPN_NONE;
+
+                if ($isPpn && (!array_key_exists('ppn_rate', $item) || $item['ppn_rate'] === null || $item['ppn_rate'] === '')) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        "items.{$idx}.ppn_rate" => "Baris ke-" . ($idx + 1) . ": Tarif PPN wajib diisi untuk barang yang dikenakan PPN.",
+                    ]);
+                }
+
+                $rate = $isPpn ? (float) ($item['ppn_rate'] ?? 0) : 0.0;
+            } elseif (in_array($headerMethod, [PurchaseOrder::PPN_EXCLUDE, PurchaseOrder::PPN_INCLUDE], true)) {
+                $isPpn  = true;
+                $method = $headerMethod;
+                $rate   = $headerRate;
+            } else {
+                $isPpn  = false;
+                $method = PurchaseOrder::PPN_NONE;
+                $rate   = 0.0;
+            }
+
+            $resolved[$idx] = \App\Models\PurchaseOrderItem::calculateTaxBreakdown(
+                (float) ($item['quantity'] ?? 0),
+                (float) ($item['unit_price'] ?? 0),
+                $isPpn,
+                $method,
+                $rate
+            );
+        }
+
+        return $resolved;
+    }
+
+    /**
+     * Nolkan seluruh nominal harga, DPP, dan PPN pada PO saat mode blind / tanpa izin harga.
+     */
+    private function maskPurchaseOrderPrices(PurchaseOrder $po): void
+    {
+        $po->total_amount = 0;
+        $po->subtotal_amount = 0;
+        $po->dpp_amount = 0;
+        $po->ppn_amount = 0;
+        $po->non_ppn_subtotal_amount = 0;
+        $po->ppn_rate = 0;
+        $po->subtotal = 0;
+        $po->tax_amount = 0;
+        $po->discount_amount = 0;
+        $po->paid_amount = 0;
+
+        if ($po->items) {
+            foreach ($po->items as $item) {
+                $item->unit_price = 0;
+                $item->subtotal = 0;
+                $item->dpp_amount = 0;
+                $item->ppn_amount = 0;
+                $item->ppn_rate = 0;
+                $item->total_price = 0;
+            }
+        }
+        if ($po->payments) {
+            foreach ($po->payments as $payment) {
+                $payment->amount = 0;
+            }
+        }
     }
 
     /**
@@ -1192,13 +1302,7 @@ class PurchaseOrderController extends Controller
 
         // Filter proyek jika dipilih
         if ($request->filled('project_id')) {
-            $projectId = $request->query('project_id');
-            $query->where(function ($q) use ($projectId) {
-                $q->whereHas('deliveryWarehouse', fn($w) => $w->where('project_id', $projectId))
-                  ->orWhereHas('materialRequest.toWarehouse', fn($tw) => $tw->where('project_id', $projectId))
-                  ->orWhereHas('receipts', fn($r) => $r->where('project_id', $projectId))
-                  ->orWhereHas('procurementRequest.materialRequest.toWarehouse', fn($tw) => $tw->where('project_id', $projectId));
-            });
+            $query->filterProject($request->query('project_id'));
         }
 
         $orders = $query->orderBy('order_date', 'asc')->orderBy('id', 'asc')->get();
@@ -1213,15 +1317,7 @@ class PurchaseOrderController extends Controller
 
         if ($hidePrice) {
             foreach ($orders as $order) {
-                $order->total_amount = 0;
-                $order->paid_amount = 0;
-                if ($order->items) {
-                    foreach ($order->items as $item) {
-                        $item->unit_price = 0;
-                        $item->subtotal = 0;
-                        $item->total_price = 0;
-                    }
-                }
+                $this->maskPurchaseOrderPrices($order);
             }
         }
 
@@ -1319,13 +1415,7 @@ class PurchaseOrderController extends Controller
         ->whereBetween('order_date', [$startDate->format('Y-m-d'), $endDate->format('Y-m-d')]);
 
         if ($request->filled('project_id')) {
-            $projectId = $request->query('project_id');
-            $query->where(function ($q) use ($projectId) {
-                $q->whereHas('deliveryWarehouse', fn($w) => $w->where('project_id', $projectId))
-                  ->orWhereHas('materialRequest.toWarehouse', fn($tw) => $tw->where('project_id', $projectId))
-                  ->orWhereHas('receipts', fn($r) => $r->where('project_id', $projectId))
-                  ->orWhereHas('procurementRequest.materialRequest.toWarehouse', fn($tw) => $tw->where('project_id', $projectId));
-            });
+            $query->filterProject($request->query('project_id'));
         }
 
         if ($request->filled('status')) {

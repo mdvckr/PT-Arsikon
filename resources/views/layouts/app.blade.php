@@ -2090,15 +2090,15 @@
                         <span class="nav-section-label">PENGADAAN</span>
                     </div>
                     <div class="nav-section-body">
-                        @can('view purchase orders')
-                        <a href="{{ route('purchase-orders.index') }}" class="nav-item {{ request()->routeIs('purchase-orders.*') ? 'active' : '' }}">
-                            <x-lucide-file-text class="nav-icon" aria-hidden="true" /> Purchase Order (PO)
-                        </a>
-                        @endcan
-
                         @can('view material requests')
                         <a href="{{ route('material-requests.index') }}" class="nav-item {{ request()->routeIs('material-requests.*') ? 'active' : '' }}">
                             <x-lucide-file-plus class="nav-icon" aria-hidden="true" /> PO Lapangan
+                        </a>
+                        @endcan
+
+                        @can('view purchase orders')
+                        <a href="{{ route('purchase-orders.index') }}" class="nav-item {{ request()->routeIs('purchase-orders.*') ? 'active' : '' }}">
+                            <x-lucide-file-text class="nav-icon" aria-hidden="true" /> Purchase Order (PO)
                         </a>
                         @endcan
 

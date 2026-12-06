@@ -11,6 +11,8 @@ class MaterialRequestItem extends Model
 {
     use HasFactory;
 
+    public const DEFAULT_MANUAL_NOTE = 'Manual - tidak ada di gudang sumber';
+
     protected $fillable = [
         'material_request_id',
         'item_type',
@@ -119,6 +121,18 @@ class MaterialRequestItem extends Model
             return $this->custom_item_unit ?? 'unit';
         }
         return $this->material?->unit?->abbreviation ?? 'unit';
+    }
+
+    /**
+     * Kembalikan catatan item dengan mengabaikan teks bawaan otomatis lama.
+     */
+    public function displayNotes(): ?string
+    {
+        $note = trim((string) ($this->notes ?? ''));
+        if ($note === '' || $note === self::DEFAULT_MANUAL_NOTE) {
+            return null;
+        }
+        return $this->notes;
     }
 
     public function displayCategoryName(): string

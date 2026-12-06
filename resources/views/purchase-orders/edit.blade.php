@@ -252,11 +252,12 @@
                 <table class="data-table" id="po-items-table">
                     <thead>
                         <tr>
-                            <th style="width: 30%;">Material / Barang <span class="text-danger">*</span></th>
-                            <th style="width: 15%;">Jumlah & Satuan <span class="text-danger">*</span></th>
-                            <th style="width: 16%;">Harga Satuan (Rp) <span class="text-danger">*</span></th>
-                            <th style="width: 15%;">Subtotal (Rp)</th>
-                            <th style="width: 19%;">Catatan / Keterangan</th>
+                            <th style="width: 21%;">Material / Barang <span class="text-danger">*</span></th>
+                            <th style="width: 11%;">Jumlah & Satuan <span class="text-danger">*</span></th>
+                            <th style="width: 12%;">Harga Satuan (Rp) <span class="text-danger">*</span></th>
+                            <th style="width: 13%;">Subtotal (Rp)</th>
+                            <th style="width: 25%;">Pajak (PPN)</th>
+                            <th style="width: 13%;">Catatan / Keterangan</th>
                             <th style="width: 5%; text-align:center;">Hapus</th>
                         </tr>
                     </thead>
@@ -335,10 +336,13 @@
                                 <input type="number" step="0.01" min="0" name="items[{{ $idx }}][unit_price]" value="{{ $unitPrice }}" class="form-control po-price" oninput="calcPoRow(this)" required>
                             </td>
                             <td>
-                                <input type="text" class="form-control po-subtotal" readonly style="background:#f8fafc;" value="Rp {{ number_format($subtotal, 0, ',', '.') }}">
+                                <input type="text" class="form-control po-subtotal" readonly style="background:#f8fafc; min-width:118px; font-size:12.5px; padding:6px 8px;" value="Rp {{ number_format($subtotal, 0, ',', '.') }}">
                             </td>
                             <td>
-                                <input type="text" name="items[{{ $idx }}][notes]" value="{{ old('items.'.$idx.'.notes', $poItem->notes) }}" class="form-control form-control-sm po-notes" placeholder="Catatan spesifikasi / item...">
+                                @include('purchase-orders.partials.ppn-item-cell', ['idx' => $idx, 'poItem' => $poItem])
+                            </td>
+                            <td>
+                                <input type="text" name="items[{{ $idx }}][notes]" value="{{ old('items.'.$idx.'.notes', $poItem->displayNotes()) }}" class="form-control form-control-sm po-notes" placeholder="Catatan spesifikasi / item...">
                             </td>
                             <td class="text-center">
                                 <button type="button" class="btn btn-sm btn-outline-danger btn-icon" onclick="removePoRow(this)"><x-lucide-trash-2 /></button>
@@ -346,16 +350,10 @@
                         </tr>
                         @endforeach
                     </tbody>
-                    <tfoot>
-                        <tr style="background:#f8fafc;font-weight:700;">
-                            <td colspan="3" class="text-end" style="padding:12px;font-size:14px;">Total Nilai PO:</td>
-                            <td colspan="3" style="padding:12px;font-size:15px;color:#0f766e;" id="po-grand-total">
-                                Rp {{ number_format($purchaseOrder->total_amount, 0, ',', '.') }}
-                            </td>
-                        </tr>
-                    </tfoot>
                 </table>
             </div>
+
+            @include('purchase-orders.partials.ppn-section', ['purchaseOrder' => $purchaseOrder])
         </div>
 
         <div class="flex justify-end gap-3 mb-6">
@@ -572,34 +570,17 @@
         }
 
         function updatePoDebtPreview() {
-            let total = 0;
-            document.querySelectorAll('.po-qty').forEach(function (q) {
-                const row = q.closest('tr');
-                const price = row ? row.querySelector('.po-price') : null;
-                total += (parseFloat(q.value) || 0) * (parseFloat(price && price.value) || 0);
-            });
-            const sel = document.getElementById('payment_condition');
-            const dpInput = document.getElementById('po_dp_amount');
-            const condition = sel ? sel.value : 'unpaid';
-            const dp = (condition === 'dp') ? (parseFloat(dpInput && dpInput.value) || 0) : 0;
-            const debt = Math.max(0, total - dp);
-            const el = document.getElementById('po_debt_preview');
-            if (el) el.textContent = 'Rp ' + Math.round(debt).toLocaleString('id-ID');
+            if (typeof updatePoTaxAndDebtSummary === 'function') {
+                updatePoTaxAndDebtSummary();
+            }
         }
 
         togglePoDpInput();
         updatePoDebtPreview();
 
         function updateGrandTotal() {
-            let grandTotal = 0;
-            document.querySelectorAll('.po-item-row').forEach(function(row) {
-                const qty = parseFloat(row.querySelector('.po-qty').value) || 0;
-                const price = parseFloat(row.querySelector('.po-price').value) || 0;
-                grandTotal += (qty * price);
-            });
-            const grandTotalEl = document.getElementById('po-grand-total');
-            if (grandTotalEl) {
-                grandTotalEl.textContent = 'Rp ' + Math.round(grandTotal).toLocaleString('id-ID');
+            if (typeof updatePoTaxAndDebtSummary === 'function') {
+                updatePoTaxAndDebtSummary();
             }
         }
 
@@ -632,7 +613,10 @@
                     <input type="number" step="0.01" min="0" name="items[${poRowIdx}][unit_price]" value="0" class="form-control po-price" oninput="calcPoRow(this)" required>
                 </td>
                 <td>
-                    <input type="text" class="form-control po-subtotal" readonly style="background:#f8fafc;" value="Rp 0">
+                    <input type="text" class="form-control po-subtotal" readonly style="background:#f8fafc; min-width:118px; font-size:12.5px; padding:6px 8px;" value="Rp 0">
+                </td>
+                <td>
+                    ${typeof buildPoItemPpnCellHtml === 'function' ? buildPoItemPpnCellHtml(poRowIdx) : ''}
                 </td>
                 <td>
                     <input type="text" name="items[${poRowIdx}][notes]" value="" class="form-control form-control-sm po-notes" placeholder="Catatan spesifikasi / item...">
@@ -850,7 +834,10 @@
                             <input type="number" step="0.01" min="0" name="items[${idx}][unit_price]" value="${price}" class="form-control po-price" oninput="calcPoRow(this)" required>
                         </td>
                         <td>
-                            <input type="text" class="form-control po-subtotal" readonly style="background:#f8fafc;" value="Rp 0">
+                            <input type="text" class="form-control po-subtotal" readonly style="background:#f8fafc; min-width:118px; font-size:12.5px; padding:6px 8px;" value="Rp 0">
+                        </td>
+                        <td>
+                            ${typeof buildPoItemPpnCellHtml === 'function' ? buildPoItemPpnCellHtml(idx) : ''}
                         </td>
                         <td>
                             <input type="text" name="items[${idx}][notes]" value="${notes}" class="form-control form-control-sm po-notes" placeholder="Catatan spesifikasi / item...">
@@ -872,6 +859,7 @@
                     calcPoRow(row.querySelector('.po-qty'));
                 });
 
+                updatePoTaxAndDebtSummary();
                 closeImportPoExcelModal();
                 alert('Berhasil mengimpor ' + items.length + ' item dari file Excel!');
             } catch (err) {

@@ -5,11 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Purchase Order Lapangan — {{ $materialRequest->request_number }}</title>
     <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 
         body {
             font-family: Arial, Helvetica, sans-serif;
             font-size: 12px;
+            font-weight: bold;
             background: #fff;
             color: #000;
             padding: 18px 24px;
@@ -19,14 +20,14 @@
         .doc-header {
             display: flex;
             align-items: stretch;
-            border: 2px solid #1a56a4;
+            border: 2px solid #f5a623;
             margin-bottom: 0;
         }
 
         .header-logo-box {
             width: 110px;
             min-width: 110px;
-            border-right: 2px solid #1a56a4;
+            border-right: 2px solid #f5a623;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -44,7 +45,7 @@
         .header-logo-box .company-name {
             font-size: 7.5px;
             text-align: center;
-            color: #1a3a6b;
+            color: #111827;
             font-weight: bold;
             margin-top: 4px;
             line-height: 1.3;
@@ -57,14 +58,15 @@
         }
 
         .doc-title-bar {
-            background: #1a56a4;
-            color: #fff;
+            background: #f5a623;
+            color: #ffffff;
             text-align: center;
             font-size: 16px;
-            font-weight: bold;
+            font-weight: 900;
             letter-spacing: 1.5px;
-            padding: 7px 10px;
+            padding: 8px 10px;
             text-transform: uppercase;
+            border-bottom: 1.5px solid #f5a623;
         }
 
         .header-fields {
@@ -97,9 +99,11 @@
         .hf-colon { margin: 0 6px; font-weight: bold; }
 
         .hf-val {
-            border-bottom: 1px solid #555;
+            border-bottom: 1px solid #f5a623;
             min-width: 180px;
             padding-bottom: 1px;
+            font-weight: bold;
+            color: #000;
         }
 
         .hf-row-r {
@@ -111,83 +115,91 @@
         .hf-row-r:last-child { margin-bottom: 0; }
 
         .hf-val-r {
-            border-bottom: 1px solid #555;
+            border-bottom: 1px solid #f5a623;
             min-width: 120px;
             padding-left: 6px;
             padding-bottom: 1px;
+            font-weight: bold;
+            color: #000;
         }
 
         .doc-number {
             font-size: 15px;
-            font-weight: bold;
-            color: #1a3a6b;
+            font-weight: 900;
+            color: #000;
         }
 
         /* ── TABLE ──────────────────────────────── */
         .item-table {
             width: 100%;
             border-collapse: collapse;
-            border: 2px solid #1a56a4;
+            border: 2px solid #f5a623;
             border-top: none;
         }
 
         .item-table th {
-            background: #1a56a4;
-            color: #fff;
+            background: #fff;
+            color: #000;
             text-align: center;
             font-size: 10.5px;
-            font-weight: bold;
+            font-weight: 800;
             text-transform: uppercase;
             padding: 5px 6px;
-            border: 1px solid #1a56a4;
+            border: 1px solid #f5a623;
             vertical-align: middle;
         }
 
         .item-table .th-sub {
-            background: #3a78d4;
-            font-size: 9.5px;
+            background: #fffaf0;
+            color: #000;
+            font-size: 10px;
+            font-weight: 800;
+            padding: 4px 6px;
         }
 
         .item-table td {
-            border: 1px solid #a0b4d4;
-            padding: 5px 6px;
+            border: 1px solid #f5a623;
+            padding: 5px 7px;
             vertical-align: middle;
             font-size: 11px;
+            color: #000;
+            font-weight: bold;
         }
 
-        .item-table tr:nth-child(even) td { background: #f0f5fb; }
-        .no-col  { text-align: center; width: 28px; }
+        .item-table tr:nth-child(even) td { background: #fff; }
+        .no-col  { text-align: center; width: 28px; font-weight: bold; }
         .qty-col { text-align: center; width: 60px; font-weight: bold; }
-        .sat-col { text-align: center; width: 42px; }
-        .tgl-col { text-align: center; width: 72px; }
-        .empty-row td { height: 22px; }
+        .sat-col { text-align: center; width: 46px; font-weight: bold; }
+        .tgl-col { text-align: center; width: 74px; }
+        .empty-row td { height: 24px; }
 
         /* ── SIGNATURE ──────────────────────────── */
         .sign-section {
             display: flex;
-            border: 2px solid #1a56a4;
+            border: 2px solid #f5a623;
             border-top: none;
         }
 
         .sign-box {
             flex: 1;
-            padding: 10px 12px 6px;
+            padding: 10px 12px 8px;
             text-align: center;
-            border-right: 1px solid #1a56a4;
+            border-right: 1px solid #f5a623;
         }
         .sign-box:last-child { border-right: none; }
 
-        .sign-label-top { font-size: 11px; font-weight: bold; margin-bottom: 2px; }
+        .sign-label-top { font-size: 11px; font-weight: 700; margin-bottom: 2px; color: #000; }
         .sign-space { height: 58px; }
         .sign-label-bottom {
-            border-top: 1px solid #777;
+            border-top: 1px solid #f5a623;
             padding-top: 3px;
             font-size: 10.5px;
-            color: #333;
+            font-weight: bold;
+            color: #000;
         }
 
         /* ── NOTES ──────────────────────────────── */
-        .notes-section { margin-top: 10px; font-size: 10.5px; line-height: 1.55; }
+        .notes-section { margin-top: 10px; font-size: 10.5px; line-height: 1.55; color: #000; font-weight: bold; }
 
         /* ── PRINT CONTROLS ─────────────────────── */
         .print-controls {
@@ -199,7 +211,7 @@
             z-index: 9999;
         }
         .btn-print {
-            background: #1a56a4;
+            background: #0f172a;
             color: #fff;
             border: none;
             border-radius: 5px;
@@ -218,8 +230,16 @@
             cursor: pointer;
         }
         @media print {
-            .print-controls { display: none; }
-            body { padding: 10px 14px; }
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+                color-adjust: exact !important;
+            }
+            .print-controls { display: none !important; }
+            body { padding: 8px 12px; color: #000 !important; font-weight: bold !important; }
+            .doc-title-bar { background-color: #f5a623 !important; color: #ffffff !important; }
+            .item-table th { background-color: #ffffff !important; color: #000000 !important; }
+            .item-table .th-sub { background-color: #fffaf0 !important; color: #000000 !important; }
             @page { size: A4 landscape; margin: 10mm; }
         }
     </style>
@@ -287,10 +307,10 @@
         <thead>
             <tr>
                 <th class="no-col" rowspan="2">NO</th>
-                <th colspan="2" style="border-bottom:1px solid #4a80c4;">DESKRIPSI BAHAN</th>
+                <th colspan="2" style="border-bottom:1px solid #f5a623;">DESKRIPSI BAHAN</th>
                 <th class="qty-col" rowspan="2">QUANTITY</th>
                 <th class="sat-col" rowspan="2">SAT</th>
-                <th colspan="2" style="border-bottom:1px solid #4a80c4;">PENGGUNAAN</th>
+                <th colspan="2" style="border-bottom:1px solid #f5a623;">PENGGUNAAN</th>
                 <th rowspan="2">KETERANGAN</th>
             </tr>
             <tr>
@@ -305,23 +325,20 @@
             <tr>
                 <td class="no-col">{{ $idx + 1 }}</td>
                 <td>
-                    {{ $item->displayName() }}
-                    @if($item->isCustom())
-                        <br><small style="color:#b45309;">(Manual)</small>
-                    @endif
+                    <strong>{{ $item->displayName() }}</strong>
                 </td>
-                <td style="font-size:10.5px;color:#334155;">{{ $item->specification ?? '' }}</td>
+                <td style="font-size:11px;color:#000;font-weight:bold;">{{ $item->specification ?? '' }}</td>
                 <td class="qty-col">{{ format_quantity($item->qty_requested) }}</td>
                 <td class="sat-col">{{ $item->displayUnit() }}</td>
-                <td class="tgl-col" style="font-size:10.5px;">
+                <td class="tgl-col" style="font-size:11px;color:#000;">
                     @if($item->usage_date)
                         {{ \Carbon\Carbon::parse($item->usage_date)->format('d/m/y') }}
                     @endif
                 </td>
-                <td style="font-size:10.5px;">{{ $item->usage_location ?? '' }}</td>
-                <td style="font-size:10.5px;">
-                    @if($item->notes && $item->notes !== 'Manual - tidak ada di gudang sumber')
-                        {{ $item->notes }}
+                <td style="font-size:11px;color:#000;">{{ $item->usage_location ?? '' }}</td>
+                <td style="font-size:11px;color:#000;">
+                    @if($item->displayNotes())
+                        {{ $item->displayNotes() }}
                     @endif
                 </td>
             </tr>
@@ -342,7 +359,7 @@
             <div class="sign-label-top">Disetujui Oleh,</div>
             <div class="sign-space">
                 @if($mr->approvedBy)
-                    <div style="font-size:10px;margin-top:4px;color:#555;">{{ $mr->approvedBy->name }}</div>
+                    <div style="font-size:10.5px;margin-top:4px;color:#000;font-weight:700;">{{ $mr->approvedBy->name }}</div>
                 @endif
             </div>
             <div class="sign-label-bottom">(Direktur)</div>
@@ -356,7 +373,7 @@
             <div class="sign-label-top">Dipesan Oleh,</div>
             <div class="sign-space">
                 @if($mr->requestedBy)
-                    <div style="font-size:10px;margin-top:4px;color:#555;">{{ $mr->requestedBy->name }}</div>
+                    <div style="font-size:10.5px;margin-top:4px;color:#000;font-weight:700;">{{ $mr->requestedBy->name }}</div>
                 @endif
             </div>
             <div class="sign-label-bottom">({{ $mr->requested_as ?: 'Site Manager' }})</div>

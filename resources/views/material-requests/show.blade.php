@@ -1067,7 +1067,7 @@
                                 @endif
                             </td>
                             <td style="font-size:12px;color:#475569;">
-                                {{ $item->notes ?: '—' }}
+                                {{ $item->displayNotes() ?: '—' }}
                             </td>
                         </tr>
                         @endforeach

@@ -100,6 +100,8 @@ Route::middleware(['auth', 'auth.session', 'verified'])->group(function () {
     Route::post('/transit-losses/{transitLoss}/status', [TransitLossController::class, 'updateStatus'])->name('transit-losses.status');
 
     // Material Requests
+    Route::get('/material-requests/report/weekly', [MaterialRequestController::class, 'weeklyReport'])->name('material-requests.weekly-report');
+    Route::get('/material-requests/export-weekly-excel', [MaterialRequestController::class, 'exportWeeklyExcel'])->name('material-requests.export-weekly-excel');
     Route::get('/material-requests/stock', [MaterialRequestController::class, 'getStock'])->name('material-requests.stock');
     Route::post('/material-requests/{materialRequest}/approve', [MaterialRequestController::class, 'approve'])->name('material-requests.approve');
     Route::post('/material-requests/{materialRequest}/reject', [MaterialRequestController::class, 'reject'])->name('material-requests.reject');

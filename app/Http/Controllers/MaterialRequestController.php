@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\WeeklyMaterialRequestExport;
 use App\Models\Category;
 use App\Models\Inventory;
 use App\Models\MaterialRequest;
@@ -9,20 +10,32 @@ use App\Models\Material;
 use App\Models\Project;
 use App\Models\Warehouse;
 use App\Services\MaterialRequestService;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Maatwebsite\Excel\Facades\Excel;
 
 class MaterialRequestController extends Controller
 {
     public function __construct(private MaterialRequestService $service) {}
 
-    public function index(Request $request)
+    /**
+     * Bangun query dasar PO Lapangan sesuai hak akses gudang pengguna dan filter umum.
+     */
+    protected function buildVisibleRequestsQuery(Request $request, $authUser)
     {
-        $this->authorize('view material requests');
+        $query = MaterialRequest::with([
+            'requestedBy',
+            'fromWarehouse',
+            'toWarehouse.project',
+            'approvedBy',
+            'items.category',
+            'items.material.unit',
+            'items.tool',
+            'purchaseOrders',
+        ]);
 
-        $query = MaterialRequest::with(['requestedBy', 'fromWarehouse', 'toWarehouse.project', 'approvedBy', 'items.category', 'purchaseOrders']);
-
-        $authUser = auth()->user();
-        if (!$authUser->hasAnyRole(['Owner', 'Admin Pusat', 'Admin Logistik Pusat', 'Admin Pengadaan', 'Admin Pengadaan'])) {
+        if (!$authUser->hasAnyRole(['Owner', 'Admin Pusat', 'Admin Logistik Pusat', 'Admin Pengadaan'])) {
             $userWhIds = $authUser->accessibleWarehouseIds();
             $query->where(function ($q) use ($userWhIds, $authUser) {
                 $q->whereIn('from_warehouse_id', $userWhIds)
@@ -31,12 +44,37 @@ class MaterialRequestController extends Controller
             });
         }
 
-        if ($request->status) {
+        if ($request->filled('status')) {
             $query->where('status', $request->status);
         }
 
-        if ($request->search) {
-            $query->where('request_number', 'like', "%{$request->search}%");
+        if ($request->filled('project_id')) {
+            $projectId = $request->project_id;
+            $query->whereHas('toWarehouse', function ($wq) use ($projectId) {
+                $wq->where('project_id', $projectId);
+            });
+        }
+
+        return $query;
+    }
+
+    public function index(Request $request)
+    {
+        $this->authorize('view material requests');
+
+        $authUser = auth()->user();
+        $query = $this->buildVisibleRequestsQuery($request, $authUser);
+
+        if ($request->filled('search')) {
+            $term = $request->search;
+            $query->where(function ($q) use ($term) {
+                $q->where('request_number', 'like', "%{$term}%")
+                  ->orWhereHas('requestedBy', fn($u) => $u->where('name', 'like', "%{$term}%"))
+                  ->orWhereHas('items', function ($it) use ($term) {
+                      $it->where('custom_item_name', 'like', "%{$term}%")
+                         ->orWhereHas('material', fn($m) => $m->where('name', 'like', "%{$term}%"));
+                  });
+            });
         }
 
         if ($request->filled('category_id')) {
@@ -51,21 +89,31 @@ class MaterialRequestController extends Controller
                   ->whereNotIn('status', ['fulfilled', 'rejected', 'cancelled']);
         }
 
-        if ($request->filled('project_id')) {
-            $projectId = $request->project_id;
-            $query->whereHas('toWarehouse', function ($wq) use ($projectId) {
-                $wq->where('project_id', $projectId);
-            });
+        if ($request->filled('date')) {
+            $query->whereDate('created_at', $request->date);
         }
 
         $sort = in_array($request->sort, ['created_at', 'needed_at']) ? $request->sort : 'created_at';
         $direction = strtolower($request->direction) === 'asc' ? 'asc' : 'desc';
 
-        $requests = $query->orderBy($sort, $direction)->paginate(15)->withQueryString();
-        $categories = Category::orderBy('name')->get();
-        $projects = $authUser->hasRole('Owner') ? Project::orderBy('name')->get() : collect();
+        $requests = $query->orderBy($sort, $direction)->orderBy('id', 'desc')->paginate(30)->withQueryString();
+        $groupedRequests = $requests->getCollection()->groupBy(function ($mr) {
+            return $mr->created_at
+                ? $mr->created_at->copy()->timezone('Asia/Jakarta')->format('Y-m-d')
+                : 'Tanpa Tanggal';
+        });
 
-        return view('material-requests.index', compact('requests', 'categories', 'projects'));
+        $categories = Category::orderBy('name')->get();
+        if ($authUser->hasAnyRole(['Owner', 'Super Admin', 'Admin Pusat', 'Admin', 'Admin Logistik Pusat', 'Admin Pengadaan', 'admin_pusat', 'admin_po'])) {
+            $projects = Project::orderBy('name')->get();
+        } else {
+            $accessibleWhIds = $authUser->accessibleWarehouseIds();
+            $projects = Project::whereHas('warehouses', fn($w) => $w->whereIn('id', $accessibleWhIds))
+                ->orderBy('name')
+                ->get();
+        }
+
+        return view('material-requests.index', compact('requests', 'groupedRequests', 'categories', 'projects'));
     }
 
     public function create()
@@ -221,7 +269,7 @@ class MaterialRequestController extends Controller
                     'custom_item_unit' => trim($cItem['unit'] ?? ($itemType === 'tool' ? 'unit' : 'pcs')) ?: 'unit',
                     'category_id'      => !empty($cItem['category_id']) ? (int) $cItem['category_id'] : null,
                     'qty_requested'    => $qty,
-                    'notes'            => $customNote ?: 'Manual - tidak ada di gudang sumber',
+                    'notes'            => $customNote ?: null,
                     'specification'    => trim($cItem['spec'] ?? ''),
                     'usage_location'   => trim($cItem['location'] ?? ''),
                     'usage_date'       => $cItem['date'] ?? null,
@@ -542,7 +590,7 @@ class MaterialRequestController extends Controller
                     'custom_item_unit' => trim($cItem['unit'] ?? ($itemType === 'tool' ? 'unit' : 'pcs')) ?: 'unit',
                     'category_id'      => !empty($cItem['category_id']) ? (int) $cItem['category_id'] : null,
                     'qty_requested'    => $qty,
-                    'notes'            => $customNote ?: 'Manual - tidak ada di gudang sumber',
+                    'notes'            => $customNote ?: null,
                     'specification'    => trim($cItem['spec'] ?? ''),
                     'usage_location'   => trim($cItem['location'] ?? ''),
                     'usage_date'       => $cItem['date'] ?? null,
@@ -573,5 +621,121 @@ class MaterialRequestController extends Controller
 
         return redirect()->route('material-requests.show', $materialRequest)
             ->with('success', "PO Lapangan #{$materialRequest->request_number} berhasil diperbarui.");
+    }
+
+    /**
+     * Rekapitulasi PO Lapangan Mingguan (Cetak Web / PDF / Excel).
+     */
+    public function weeklyReport(Request $request)
+    {
+        $this->authorize('view material requests');
+
+        $now = Carbon::now('Asia/Jakarta');
+        $targetDate = $request->filled('date')
+            ? Carbon::parse($request->query('date'), 'Asia/Jakarta')
+            : $now;
+
+        $startOfWeek = $targetDate->copy()->startOfWeek(Carbon::MONDAY)->startOfDay();
+        $endOfWeek   = $targetDate->copy()->endOfWeek(Carbon::SUNDAY)->endOfDay();
+        $weekNumber  = $targetDate->weekOfMonth;
+        $isoWeek     = $targetDate->isoWeek();
+        $monthNumber = $targetDate->month;
+        $yearNumber  = $targetDate->year;
+
+        $prevWeekDate    = $startOfWeek->copy()->subDays(7)->format('Y-m-d');
+        $nextWeekDate    = $startOfWeek->copy()->addDays(7)->format('Y-m-d');
+        $currentWeekDate = $now->format('Y-m-d');
+
+        $authUser = auth()->user();
+        $requests = $this->buildVisibleRequestsQuery($request, $authUser)
+            ->whereBetween('created_at', [$startOfWeek->copy()->utc(), $endOfWeek->copy()->utc()])
+            ->orderBy('created_at', 'asc')
+            ->orderBy('id', 'asc')
+            ->get();
+
+        $projects = $authUser->hasRole('Owner') ? Project::orderBy('name')->get() : collect();
+
+        $bulanId = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni',
+            7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+        ];
+        $bulanStart = $bulanId[$startOfWeek->month] ?? '';
+        $bulanEnd   = $bulanId[$endOfWeek->month] ?? '';
+        $periodLabel = "Minggu ke-{$weekNumber} ({$startOfWeek->format('d')} {$bulanStart} — {$endOfWeek->format('d')} {$bulanEnd} {$endOfWeek->format('Y')})";
+        $reportTitle = "REKAPITULASI PO LAPANGAN MINGGUAN — " . $startOfWeek->format('Y');
+        $printedAt   = Carbon::now('Asia/Jakarta')->translatedFormat('d F Y H:i') . ' WIB';
+
+        $viewData = compact(
+            'requests', 'targetDate', 'startOfWeek', 'endOfWeek',
+            'weekNumber', 'isoWeek', 'monthNumber', 'yearNumber',
+            'periodLabel', 'reportTitle', 'printedAt', 'bulanId',
+            'prevWeekDate', 'nextWeekDate', 'currentWeekDate', 'projects'
+        );
+
+        if ($request->query('format') === 'pdf') {
+            @ini_set('memory_limit', '512M');
+            $pdf = Pdf::loadView('material-requests.print-weekly-pdf', $viewData)
+                ->setPaper('a4', 'landscape')
+                ->setOption([
+                    'dpi' => 120,
+                    'defaultFont' => 'Helvetica',
+                    'isHtml5ParserEnabled' => true,
+                    'isRemoteEnabled' => false,
+                ]);
+
+            $fileName = "Rekap-PO-Lapangan-Minggu-{$weekNumber}-{$yearNumber}.pdf";
+            return $request->query('action') === 'download'
+                ? $pdf->download($fileName)
+                : $pdf->stream($fileName);
+        }
+
+        if ($request->query('format') === 'excel') {
+            $fileName = "Rekap-PO-Lapangan-Minggu-{$weekNumber}-{$yearNumber}.xlsx";
+            $project = $request->filled('project_id') ? Project::find($request->query('project_id')) : null;
+            return Excel::download(
+                new WeeklyMaterialRequestExport($requests, $startOfWeek, $endOfWeek, $project),
+                $fileName
+            );
+        }
+
+        return view('material-requests.print-weekly', $viewData);
+    }
+
+    /**
+     * Export Rekapitulasi PO Lapangan Mingguan ke Excel (.xlsx).
+     */
+    public function exportWeeklyExcel(Request $request)
+    {
+        $this->authorize('view material requests');
+
+        $targetDate = $request->filled('date')
+            ? Carbon::parse($request->query('date'), 'Asia/Jakarta')
+            : Carbon::now('Asia/Jakarta');
+
+        $scope = $request->query('scope', 'month');
+        if ($scope === 'single_week') {
+            $startDate  = $targetDate->copy()->startOfWeek(Carbon::MONDAY)->startOfDay();
+            $endDate    = $targetDate->copy()->endOfWeek(Carbon::SUNDAY)->endOfDay();
+            $fileSuffix = "W{$targetDate->weekOfMonth}-" . $targetDate->format('Y-m');
+        } else {
+            $startDate  = $targetDate->copy()->startOfMonth()->startOfDay();
+            $endDate    = $targetDate->copy()->endOfMonth()->endOfDay();
+            $fileSuffix = $targetDate->format('Y-m');
+        }
+
+        $authUser = auth()->user();
+        $requests = $this->buildVisibleRequestsQuery($request, $authUser)
+            ->whereBetween('created_at', [$startDate->copy()->utc(), $endDate->copy()->utc()])
+            ->orderBy('created_at', 'asc')
+            ->orderBy('id', 'asc')
+            ->get();
+
+        $project = $request->filled('project_id') ? Project::find($request->query('project_id')) : null;
+        $fileName = "Rekap-PO-Lapangan-Mingguan-{$fileSuffix}.xlsx";
+
+        return Excel::download(
+            new WeeklyMaterialRequestExport($requests, $startDate, $endDate, $project),
+            $fileName
+        );
     }
 }

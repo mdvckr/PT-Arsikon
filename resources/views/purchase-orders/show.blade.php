@@ -142,6 +142,13 @@
                 <span class="text-muted block text-xs">Total Nilai PO:</span>
                 @if($canViewPrice)
                     <strong class="text-primary" style="font-size:16px;">Rp {{ number_format($purchaseOrder->total_amount, 0, ',', '.') }}</strong>
+                    <span class="block text-xs text-muted mt-0.5">
+                        @if($purchaseOrder->hasTaxableItems())
+                            (Subtotal Rp {{ number_format($purchaseOrder->effective_subtotal_amount, 0, ',', '.') }} | PPN {{ $purchaseOrder->ppn_rate_summary_label }}: Rp {{ number_format($purchaseOrder->ppn_amount ?? 0, 0, ',', '.') }})
+                        @else
+                            (Tidak Dikenakan PPN)
+                        @endif
+                    </span>
                 @else
                     <strong class="text-muted" style="font-size:16px;">Rp 0 <span style="font-size:11px;font-weight:normal;">(Dirahasiakan)</span></strong>
                 @endif
@@ -418,8 +425,12 @@
                         @if($purchaseOrder->status !== 'draft')
                             <th class="text-center">Kesesuaian Fisik (Diterima)</th>
                         @endif
-                        <th class="text-end">Harga Satuan</th>
-                        <th class="text-end">Subtotal</th>
+                        <th class="text-end" style="white-space:nowrap;">Harga Satuan</th>
+                        <th class="text-end" style="white-space:nowrap;">Subtotal</th>
+                        @if($canViewPrice)
+                            <th>Pajak (PPN)</th>
+                            <th class="text-end" style="white-space:nowrap;">Total Item</th>
+                        @endif
                     </tr>
                 </thead>
                 <tbody>
@@ -445,9 +456,9 @@
                                 </div>
                             @endif
 
-                            @if($item->notes)
+                            @if($item->displayNotes())
                                 <div class="mt-1" style="font-size:11.5px;color:#475569;">
-                                    <x-lucide-sticky-note class="text-amber-600 me-1" /> Catatan: <em>{{ $item->notes }}</em>
+                                    <x-lucide-sticky-note class="text-amber-600 me-1" /> Catatan: <em>{{ $item->displayNotes() }}</em>
                                 </div>
                             @endif
 
@@ -519,25 +530,91 @@
                                 </div>
                             </td>
                         @endif
-                        <td class="text-end">
+                        <td class="text-end" style="white-space:nowrap;">
                             @if($canViewPrice)
                                 Rp {{ number_format($item->unit_price, 0, ',', '.') }}
                             @else
                                 <span class="text-muted">Rp 0</span>
                             @endif
                         </td>
-                        <td class="text-end">
+                        <td class="text-end" style="white-space:nowrap;">
                             @if($canViewPrice)
-                                <strong class="text-primary">Rp {{ number_format($item->subtotal, 0, ',', '.') }}</strong>
+                                <strong>Rp {{ number_format($item->subtotal, 0, ',', '.') }}</strong>
                             @else
                                 <span class="text-muted">Rp 0</span>
                             @endif
                         </td>
+                        @if($canViewPrice)
+                            <td style="font-size:12px;">
+                                @php
+                                    $itemIsTaxed = (bool) ($item->is_ppn ?? false) && ($item->ppn_method ?? 'none') !== 'none';
+                                @endphp
+                                @if($itemIsTaxed)
+                                    <span class="badge" style="background:#fef3c7;color:#92400e;font-size:10.5px;font-weight:600;">
+                                        PPN {{ format_quantity($item->ppn_rate) }}% ({{ $item->ppn_method === 'include' ? 'Termasuk' : 'Belum Termasuk' }})
+                                    </span>
+                                    <div class="text-muted mt-1" style="font-size:11px;">
+                                        DPP: Rp {{ number_format($item->dpp_amount ?? 0, 0, ',', '.') }} &bull; PPN: Rp {{ number_format($item->ppn_amount ?? 0, 0, ',', '.') }}
+                                    </div>
+                                @else
+                                    <span class="badge" style="background:#f1f5f9;color:#475569;font-size:10.5px;">Tidak Dikenakan PPN</span>
+                                    <div class="text-muted mt-1" style="font-size:11px;">PPN: Rp 0</div>
+                                @endif
+                            </td>
+                            <td class="text-end" style="white-space:nowrap;">
+                                <strong class="text-primary">Rp {{ number_format($item->effective_total_price, 0, ',', '.') }}</strong>
+                            </td>
+                        @endif
                     </tr>
                     @endforeach
                 </tbody>
             </table>
         </div>
+
+        @if($canViewPrice)
+            @php
+                $showSubtotal = $purchaseOrder->effective_subtotal_amount;
+                $showDpp      = $purchaseOrder->effective_dpp_amount;
+                $showRateStr  = $purchaseOrder->ppn_rate_summary_label;
+                $showPpn      = (float) ($purchaseOrder->ppn_amount ?? 0);
+                $showNonPpn   = $purchaseOrder->effective_non_ppn_subtotal;
+                $showTotal    = (float) ($purchaseOrder->total_amount ?? 0);
+            @endphp
+            <div class="mt-4 pt-4 flex justify-end" style="border-top:1px solid #e2e8f0;">
+                <div style="width:100%; max-width:480px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:14px 16px;">
+                    <div class="flex items-center justify-between mb-2 pb-2" style="border-bottom:1px solid #e2e8f0;">
+                        <span style="font-size:13px; font-weight:700; color:#0f172a;">Ringkasan Pembayaran PO</span>
+                        <span class="badge badge-secondary" style="font-size:10.5px;">{{ $purchaseOrder->ppn_method_label }}</span>
+                    </div>
+                    <div class="space-y-1.5 text-sm">
+                        <div class="flex justify-between">
+                            <span class="text-slate-600">Total Subtotal Seluruh Barang</span>
+                            <strong class="text-slate-800">Rp {{ number_format($showSubtotal, 0, ',', '.') }}</strong>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-600">Total DPP Barang yang Dikenakan PPN</span>
+                            <strong class="text-slate-800">Rp {{ number_format($showDpp, 0, ',', '.') }}</strong>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-600">Tarif PPN yang Digunakan</span>
+                            <strong class="text-slate-800">{{ $showRateStr }}</strong>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-600">Total PPN</span>
+                            <strong class="text-amber-700">Rp {{ number_format($showPpn, 0, ',', '.') }}</strong>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-600">Total Barang yang Tidak Dikenakan PPN</span>
+                            <strong class="text-slate-700">Rp {{ number_format($showNonPpn, 0, ',', '.') }}</strong>
+                        </div>
+                        <div class="flex justify-between pt-2 mt-1" style="border-top:1.5px solid #cbd5e1;">
+                            <span style="font-weight:700; color:#0f172a;">Total Keseluruhan Purchase Order</span>
+                            <strong style="font-size:16px; color:#0f766e;">Rp {{ number_format($showTotal, 0, ',', '.') }}</strong>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        @endif
     </div>
 
     <!-- SECTION BARU: Verifikasi Penerimaan Barang Fisik Lapangan (Goods Receipts / GR) -->
