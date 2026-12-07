@@ -104,12 +104,7 @@
     <table class="meta-tbl" cellpadding="0" cellspacing="0">
         <tr>
             <td style="width: 28%;">
-                Proyek:
-                @if(request('project_id') && ($p = $projects->firstWhere('id', request('project_id'))))
-                    {{ $p->name }}
-                @else
-                    Semua Proyek
-                @endif
+                Proyek: {{ $projectDisplayName ?? 'Semua Proyek' }}
             </td>
             <td style="width: 24%;">Total PO Lapangan: {{ $requests->count() }}</td>
             <td style="width: 24%;">Dicetak Oleh: {{ auth()->user()->name ?? 'Admin' }}</td>

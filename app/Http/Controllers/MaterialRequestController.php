@@ -104,14 +104,7 @@ class MaterialRequestController extends Controller
         });
 
         $categories = Category::orderBy('name')->get();
-        if ($authUser->hasAnyRole(['Owner', 'Super Admin', 'Admin Pusat', 'Admin', 'Admin Logistik Pusat', 'Admin Pengadaan', 'admin_pusat', 'admin_po'])) {
-            $projects = Project::orderBy('name')->get();
-        } else {
-            $accessibleWhIds = $authUser->accessibleWarehouseIds();
-            $projects = Project::whereHas('warehouses', fn($w) => $w->whereIn('id', $accessibleWhIds))
-                ->orderBy('name')
-                ->get();
-        }
+        $projects = $this->resolveAccessibleProjects($authUser);
 
         return view('material-requests.index', compact('requests', 'groupedRequests', 'categories', 'projects'));
     }
@@ -653,7 +646,9 @@ class MaterialRequestController extends Controller
             ->orderBy('id', 'asc')
             ->get();
 
-        $projects = $authUser->hasRole('Owner') ? Project::orderBy('name')->get() : collect();
+        $projects = $this->resolveAccessibleProjects($authUser);
+        $selectedProject = $this->resolveSingleProjectForReport($request, $requests, $projects);
+        $projectDisplayName = $selectedProject ? $selectedProject->name : 'Semua Proyek';
 
         $bulanId = [
             1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni',
@@ -669,7 +664,8 @@ class MaterialRequestController extends Controller
             'requests', 'targetDate', 'startOfWeek', 'endOfWeek',
             'weekNumber', 'isoWeek', 'monthNumber', 'yearNumber',
             'periodLabel', 'reportTitle', 'printedAt', 'bulanId',
-            'prevWeekDate', 'nextWeekDate', 'currentWeekDate', 'projects'
+            'prevWeekDate', 'nextWeekDate', 'currentWeekDate', 'projects',
+            'selectedProject', 'projectDisplayName'
         );
 
         if ($request->query('format') === 'pdf') {
@@ -691,9 +687,8 @@ class MaterialRequestController extends Controller
 
         if ($request->query('format') === 'excel') {
             $fileName = "Rekap-PO-Lapangan-Minggu-{$weekNumber}-{$yearNumber}.xlsx";
-            $project = $request->filled('project_id') ? Project::find($request->query('project_id')) : null;
             return Excel::download(
-                new WeeklyMaterialRequestExport($requests, $startOfWeek, $endOfWeek, $project),
+                new WeeklyMaterialRequestExport($requests, $startOfWeek, $endOfWeek, $selectedProject),
                 $fileName
             );
         }
@@ -730,12 +725,56 @@ class MaterialRequestController extends Controller
             ->orderBy('id', 'asc')
             ->get();
 
-        $project = $request->filled('project_id') ? Project::find($request->query('project_id')) : null;
+        $projects = $this->resolveAccessibleProjects($authUser);
+        $project = $this->resolveSingleProjectForReport($request, $requests, $projects);
         $fileName = "Rekap-PO-Lapangan-Mingguan-{$fileSuffix}.xlsx";
 
         return Excel::download(
             new WeeklyMaterialRequestExport($requests, $startDate, $endDate, $project),
             $fileName
         );
+    }
+
+    /**
+     * Ambil daftar proyek sesuai hak akses pengguna untuk dropdown filter.
+     */
+    protected function resolveAccessibleProjects($authUser)
+    {
+        if ($authUser->hasAnyRole(['Owner', 'Super Admin', 'Admin Pusat', 'Admin', 'Admin Logistik Pusat', 'Admin Pengadaan', 'admin_pusat', 'admin_po'])) {
+            return Project::orderBy('name')->get();
+        }
+
+        $accessibleWhIds = $authUser->accessibleWarehouseIds();
+        return Project::whereHas('warehouses', fn($w) => $w->whereIn('id', $accessibleWhIds))
+            ->orderBy('name')
+            ->get();
+    }
+
+    /**
+     * Tentukan objek Project tunggal untuk header cetak/export jika terfilter,
+     * seluruh data hanya berasal dari 1 proyek, atau pengguna hanya mengakses 1 proyek.
+     */
+    protected function resolveSingleProjectForReport(Request $request, $requests, $projects): ?Project
+    {
+        if ($request->filled('project_id')) {
+            return $projects->firstWhere('id', $request->query('project_id'))
+                ?? Project::find($request->query('project_id'));
+        }
+
+        $distinctFromRequests = $requests
+            ->map(fn($mr) => $mr->toWarehouse?->project)
+            ->filter()
+            ->unique('id')
+            ->values();
+
+        if ($distinctFromRequests->count() === 1) {
+            return $distinctFromRequests->first();
+        }
+
+        if ($projects->count() === 1 && $distinctFromRequests->isEmpty()) {
+            return $projects->first();
+        }
+
+        return null;
     }
 }

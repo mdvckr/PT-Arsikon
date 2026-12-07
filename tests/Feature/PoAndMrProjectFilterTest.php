@@ -239,4 +239,59 @@ class PoAndMrProjectFilterTest extends TestCase
         $seResp->assertSee('REQ-FLT-SE-A');
         $seResp->assertDontSee('REQ-FLT-SE-B');
     }
+
+    public function test_material_request_weekly_report_displays_single_project_name_when_only_one_project_present(): void
+    {
+        $mrA = MaterialRequest::create([
+            'request_number'       => 'REQ-WK-PRJ-A',
+            'from_warehouse_id'    => null,
+            'to_warehouse_id'      => $this->whA->id,
+            'requested_by_user_id' => $this->adminPO->id,
+            'status'               => 'approved',
+        ]);
+
+        MaterialRequestItem::create([
+            'material_request_id' => $mrA->id,
+            'material_id'         => $this->material->id,
+            'qty_requested'       => 12,
+            'qty_approved'        => 12,
+            'fulfillment'         => 'purchase',
+        ]);
+
+        // Hanya 1 proyek pada data minggu ini -> tampil nama proyeknya, bukan "Semua Proyek"
+        $singleResp = $this->actingAs($this->adminPO)->get(route('material-requests.weekly-report'));
+        $singleResp->assertStatus(200);
+        $singleResp->assertSee('REQ-WK-PRJ-A');
+        $singleResp->assertSeeInOrder(['Proyek:', 'Proyek Pembangunan Gedung A']);
+
+        // Tambah data dari Proyek B -> tanpa filter menampilkan kedua proyek (Semua Proyek)
+        $mrB = MaterialRequest::create([
+            'request_number'       => 'REQ-WK-PRJ-B',
+            'from_warehouse_id'    => null,
+            'to_warehouse_id'      => $this->whB->id,
+            'requested_by_user_id' => $this->adminPO->id,
+            'status'               => 'approved',
+        ]);
+
+        MaterialRequestItem::create([
+            'material_request_id' => $mrB->id,
+            'material_id'         => $this->material->id,
+            'qty_requested'       => 6,
+            'qty_approved'        => 6,
+            'fulfillment'         => 'purchase',
+        ]);
+
+        $multiResp = $this->actingAs($this->adminPO)->get(route('material-requests.weekly-report'));
+        $multiResp->assertStatus(200);
+        $multiResp->assertSee('REQ-WK-PRJ-A');
+        $multiResp->assertSee('REQ-WK-PRJ-B');
+        $multiResp->assertSeeInOrder(['Proyek:', 'Semua Proyek']);
+
+        // Dengan filter project_id Proyek B -> tampil Proyek Jembatan Selatan B saja
+        $filteredResp = $this->actingAs($this->adminPO)->get(route('material-requests.weekly-report', ['project_id' => $this->projectB->id]));
+        $filteredResp->assertStatus(200);
+        $filteredResp->assertSee('REQ-WK-PRJ-B');
+        $filteredResp->assertDontSee('REQ-WK-PRJ-A');
+        $filteredResp->assertSeeInOrder(['Proyek:', 'Proyek Jembatan Selatan B']);
+    }
 }

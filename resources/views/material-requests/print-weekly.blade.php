@@ -302,7 +302,7 @@
 <body>
 
     <div class="no-print">
-        <a href="{{ route('material-requests.index') }}" class="btn-ctl btn-back">
+        <a href="{{ route('material-requests.index', array_filter(['project_id' => request('project_id')])) }}" class="btn-ctl btn-back">
             <i class="fa fa-arrow-left"></i> Kembali
         </a>
 
@@ -324,8 +324,15 @@
         </div>
 
         <form method="GET" action="{{ route('material-requests.weekly-report') }}" style="display:inline-flex; align-items:center; gap:4px;">
-            @if(request('project_id')) <input type="hidden" name="project_id" value="{{ request('project_id') }}"> @endif
             @if(request('status')) <input type="hidden" name="status" value="{{ request('status') }}"> @endif
+            <select name="project_id" class="select-filter" onchange="this.form.submit()" title="Filter Proyek">
+                <option value="">Semua Proyek</option>
+                @foreach($projects as $proj)
+                    <option value="{{ $proj->id }}" {{ (string) request('project_id', $selectedProject?->id) === (string) $proj->id ? 'selected' : '' }}>
+                        {{ $proj->name }}
+                    </option>
+                @endforeach
+            </select>
             <input type="date" name="date" value="{{ $targetDate->format('Y-m-d') }}" class="select-filter" onchange="this.form.submit()" title="Pilih Tanggal Acuan">
         </form>
 
@@ -371,13 +378,7 @@
         <div class="meta-strip">
             <div>
                 <span>Proyek:</span>
-                <span>
-                    @if(request('project_id') && ($p = $projects->firstWhere('id', request('project_id'))))
-                        {{ $p->name }}
-                    @else
-                        Semua Proyek
-                    @endif
-                </span>
+                <span>{{ $projectDisplayName ?? 'Semua Proyek' }}</span>
             </div>
             <div>Total PO Lapangan: {{ $requests->count() }} Pengajuan</div>
             <div>Dicetak Oleh: {{ auth()->user()->name ?? 'Admin' }}</div>
