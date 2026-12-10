@@ -933,34 +933,29 @@
                             $unit = $item->displayUnit();
                             $isCustom = $item->isCustom();
                         @endphp
-                        <tr style="{{ $isCustom ? 'background:#fffdfa;' : '' }}">
+                        <tr>
                             <td style="text-align:center;font-weight:700;color:#94a3b8;font-size:11.5px;">
                                 {{ $idx + 1 }}
                             </td>
                             <td>
-                                <div style="font-size:13.5px;font-weight:800;color:#0f172a;line-height:1.35;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                                <div style="font-size:13.5px;font-weight:800;color:#0f172a;line-height:1.35;">
                                     {{ $item->displayName() }}
-                                    @if($isCustom)
-                                        <span class="badge" style="background:#fef3c7;color:#92400e;border:1px solid #fde68a;font-size:10px;padding:2px 6px;border-radius:4px;font-weight:700;">
-                                            <x-lucide-tag class="me-1" />Input Manual ({{ $item->isTool() ? 'Alat' : 'Material' }})
-                                        </span>
-                                    @endif
                                 </div>
-                                <div style="font-size:11.5px;color:#64748b;margin-top:2px;">
-                                    @if($isCustom)
-                                        <span style="color:#b45309;">{{ $item->isTool() ? 'Alat khusus non-katalog pusat' : 'Material khusus non-katalog pusat' }}</span>
-                                    @else
-                                        <span style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace;">SKU: {{ $item->material?->sku ?? '-' }}</span>
-                                        @if($item->material?->code)
-                                            &bull; Kode: {{ $item->material->code }}
+                                @if(!$isCustom || $item->specification)
+                                    <div style="font-size:11.5px;color:#64748b;margin-top:2px;">
+                                        @if(!$isCustom)
+                                            <span style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace;">SKU: {{ $item->material?->sku ?? '-' }}</span>
+                                            @if($item->material?->code)
+                                                &bull; Kode: {{ $item->material->code }}
+                                            @endif
                                         @endif
-                                    @endif
-                                    @if($item->specification)
-                                        <div style="color:#334155;margin-top:2px;font-weight:500;">
-                                            <x-lucide-info class="me-1 text-slate-400" />{{ $item->specification }}
-                                        </div>
-                                    @endif
-                                </div>
+                                        @if($item->specification)
+                                            <div style="color:#334155;margin-top:2px;font-weight:500;">
+                                                <x-lucide-info class="me-1 text-slate-400" />{{ $item->specification }}
+                                            </div>
+                                        @endif
+                                    </div>
+                                @endif
                             </td>
                             <td>
                                 <span class="badge" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;font-size:11px;padding:3px 9px;border-radius:6px;font-weight:700;">

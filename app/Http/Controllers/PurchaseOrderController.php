@@ -1123,7 +1123,9 @@ class PurchaseOrderController extends Controller
             $msg .= " Status PO dikembalikan ke Draft untuk persetujuan ulang.";
         }
 
-        return redirect()->route('purchase-orders.show', $po)->with('success', $msg);
+        return redirect()->route('purchase-orders.show', $po)
+            ->with('success', $msg)
+            ->with('po_just_updated', true);
     }
 
     public function print(Request $request, PurchaseOrder $purchaseOrder)
@@ -1324,6 +1326,22 @@ class PurchaseOrderController extends Controller
         // 5. Metadata Periode & Proyek
         $projects = \App\Models\Project::orderBy('name')->get();
 
+        $selectedProject = null;
+        if ($request->filled('project_id')) {
+            $selectedProject = $projects->firstWhere('id', $request->query('project_id'))
+                ?? \App\Models\Project::find($request->query('project_id'));
+        } else {
+            $distinctProjects = $orders
+                ->map(fn($po) => $po->project)
+                ->filter()
+                ->unique('id')
+                ->values();
+            if ($distinctProjects->count() === 1) {
+                $selectedProject = $distinctProjects->first();
+            }
+        }
+        $projectDisplayName = $selectedProject ? $selectedProject->name : 'Semua Proyek Konsolidasi';
+
         $bulanId = [
             1=>'Januari',2=>'Februari',3=>'Maret',4=>'April',5=>'Mei',6=>'Juni',
             7=>'Juli',8=>'Agustus',9=>'September',10=>'Oktober',11=>'November',12=>'Desember',
@@ -1340,7 +1358,8 @@ class PurchaseOrderController extends Controller
             'weekNumber', 'isoWeek', 'monthNumber', 'yearNumber',
             'periodLabel', 'reportTitle', 'isBlind', 'hidePrice',
             'userCanViewPrice', 'grandTotal', 'printedAt', 'bulanId',
-            'prevWeekDate', 'nextWeekDate', 'currentWeekDate', 'projects'
+            'prevWeekDate', 'nextWeekDate', 'currentWeekDate', 'projects',
+            'selectedProject', 'projectDisplayName'
         );
 
         // 6. Jika parameter format=pdf, render melalui DomPDF

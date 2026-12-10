@@ -46,18 +46,24 @@
                 @endif
             @endcan
 
-            @if($purchaseOrder->status === 'draft')
-                @if(auth()->user()->can('approve purchase orders') || auth()->user()->hasAnyRole(['Admin Pusat', 'Admin', 'Admin Pengadaan', 'Admin Pengadaan']))
-                    <form action="{{ route('purchase-orders.approve', $purchaseOrder) }}" method="POST"
-                          data-confirm="Setujui Purchase Order (PO) ini?"
-                          data-confirm-title="Konfirmasi Persetujuan PO"
-                          data-confirm-btn="Ya, Setujui PO">
-                        @csrf
-                        <button type="submit" class="btn btn-success">
-                            <x-lucide-check class="me-1" /> Setujui PO
-                        </button>
-                    </form>
-                @endif
+            @php
+                $canApproveRole = auth()->user()->can('approve purchase orders') || auth()->user()->hasAnyRole(['Admin Pusat', 'Admin', 'Admin Pengadaan']);
+                $isBlockedSelfApprove = ($purchaseOrder->created_by === auth()->id()) && !auth()->user()->hasAnyRole(['Owner', 'Super Admin', 'Admin Pusat']);
+                $canShowApprovePo = ($purchaseOrder->status === 'draft')
+                    && !session('po_just_updated')
+                    && $canApproveRole
+                    && !$isBlockedSelfApprove;
+            @endphp
+            @if($canShowApprovePo)
+                <form action="{{ route('purchase-orders.approve', $purchaseOrder) }}" method="POST"
+                      data-confirm="Setujui Purchase Order (PO) ini?"
+                      data-confirm-title="Konfirmasi Persetujuan PO"
+                      data-confirm-btn="Ya, Setujui PO">
+                    @csrf
+                    <button type="submit" class="btn btn-success">
+                        <x-lucide-check class="me-1" /> Setujui PO
+                    </button>
+                </form>
             @endif
 
             @if($purchaseOrder->status === 'approved')

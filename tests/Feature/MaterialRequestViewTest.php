@@ -106,6 +106,25 @@ class MaterialRequestViewTest extends TestCase
         $response->assertSee('Proyek Pemohon');
         $response->assertSee('Rincian Item PO Lapangan');
         $response->assertSee('Semen Gresik 40kg');
+
+        // Item custom/manual tidak boleh menampilkan badge Input Manual atau keterangan non-katalog pusat
+        MaterialRequestItem::create([
+            'material_request_id' => $mr->id,
+            'material_id'         => null,
+            'custom_item_name'    => 'sdwsdw',
+            'custom_item_unit'    => 'pcs',
+            'qty_requested'       => 11,
+            'qty_approved'        => 11,
+            'specification'       => 'dwdw',
+            'fulfillment'         => 'purchase',
+        ]);
+
+        $customResp = $this->actingAs($this->user)->get(route('material-requests.show', $mr));
+        $customResp->assertStatus(200);
+        $customResp->assertSee('sdwsdw');
+        $customResp->assertSee('dwdw');
+        $customResp->assertDontSee('Input Manual');
+        $customResp->assertDontSee('non-katalog pusat');
     }
 
     public function test_edit_page_renders_successfully(): void

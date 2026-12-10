@@ -19,10 +19,10 @@
         body {
             font-family: Arial, Helvetica, sans-serif;
             font-size: 8.5pt;
-            color: #111827;
+            color: #000000;
             background: #f8fafc;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
         }
 
         /* ═══════════════════════════════════════════════════
@@ -66,12 +66,13 @@
 
         .btn-mode-official { background: #0f766e; color: #fff; }
         .btn-mode-blind    { background: #475569; color: #fff; }
+        .btn-active        { background: #ea580c; color: #ffffff; }
 
         .btn-pdf    { background: #0284c7; color: #fff; }
         .btn-pdf:hover  { background: #0369a1; }
 
-        .btn-print  { background: #b91c1c; color: #fff; }
-        .btn-print:hover { background: #991b1b; }
+        .btn-print  { background: #0f172a; color: #fff; }
+        .btn-print:hover { background: #1e293b; }
 
         .select-filter {
             padding: 5px 8px;
@@ -79,7 +80,7 @@
             border-radius: 4px;
             border: 1px solid #cbd5e1;
             background: #fff;
-            color: #334155;
+            color: #0f172a;
         }
 
         @media print {
@@ -107,7 +108,7 @@
         .corp-header {
             display: flex;
             align-items: stretch;
-            border-bottom: 2px solid #0f172a;
+            border-bottom: 2px solid #f5a623;
             padding-bottom: 10px;
             margin-bottom: 8px;
         }
@@ -166,11 +167,11 @@
         }
 
         .doc-badge-code {
-            font-size: 7pt;
+            font-size: 7.5pt;
             font-weight: 800;
-            background: #0f172a;
+            background: #f5a623;
             color: #ffffff;
-            padding: 3px 8px;
+            padding: 4px 10px;
             border-radius: 4px;
             letter-spacing: 0.5px;
             text-transform: uppercase;
@@ -201,18 +202,18 @@
             font-weight: 900;
             text-transform: uppercase;
             letter-spacing: 0.6px;
-            color: #0f172a;
+            color: #000000;
         }
 
         .period-pill {
             display: inline-block;
-            background: #eff6ff;
-            color: #1e40af;
+            background: #fff7ed;
+            color: #9a3412;
             font-size: 8pt;
-            font-weight: 700;
+            font-weight: 800;
             padding: 3px 14px;
             border-radius: 20px;
-            border: 1px solid #bfdbfe;
+            border: 1px solid #fdba74;
             margin-top: 3px;
         }
 
@@ -223,18 +224,19 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
+            background: #fffaf0;
+            border: 1px solid #f5a623;
             border-radius: 4px;
             padding: 5px 10px;
             font-size: 7.5pt;
             margin-bottom: 8px;
-            color: #334155;
+            color: #000000;
+            font-weight: 700;
         }
 
         .meta-item { display: flex; gap: 4px; }
-        .meta-lbl  { font-weight: 700; color: #64748b; }
-        .meta-val  { font-weight: 600; color: #0f172a; }
+        .meta-lbl  { font-weight: 700; color: #000000; }
+        .meta-val  { font-weight: 700; color: #000000; }
 
         /* ═══════════════════════════════════════════════════
            TABEL REKAPITULASI PO UTAMA
@@ -242,33 +244,31 @@
         .po-table {
             width: 100%;
             border-collapse: collapse;
-            font-size: 7.2pt;
+            font-size: 7.5pt;
             table-layout: fixed;
         }
 
         .po-table th {
-            background: #0f172a;
-            color: #ffffff;
+            background: #fffaf0;
+            color: #000000;
             font-weight: 800;
             text-align: center;
             vertical-align: middle;
             padding: 5px 4px;
-            border: 1px solid #334155;
-            font-size: 7pt;
+            border: 1px solid #f5a623;
+            font-size: 7.2pt;
             text-transform: uppercase;
             letter-spacing: 0.2px;
         }
 
         .po-table td {
-            border: 1px solid #cbd5e1;
+            border: 1px solid #f5a623;
             padding: 4px 5px;
             vertical-align: top;
-            font-size: 7.2pt;
+            font-size: 7.5pt;
+            font-weight: 700;
+            color: #000000;
             word-wrap: break-word;
-        }
-
-        .po-table tbody tr:nth-child(even) td {
-            background: #fcfdfe;
         }
 
         .po-table tr {
@@ -292,24 +292,24 @@
             justify-content: space-between;
             margin-bottom: 2px;
             padding-bottom: 2px;
-            border-bottom: 1px dashed #f1f5f9;
+            border-bottom: 1px dashed #fed7aa;
         }
         .item-row-entry:last-child {
             margin-bottom: 0;
             padding-bottom: 0;
             border-bottom: none;
         }
-        .item-name { font-weight: 600; color: #1e293b; }
-        .item-qty  { font-weight: 700; color: #475569; white-space: nowrap; margin-left: 4px; }
+        .item-name { font-weight: 700; color: #000000; }
+        .item-qty  { font-weight: 700; color: #000000; white-space: nowrap; margin-left: 4px; }
 
         .po-ref-tag {
             display: inline-block;
             font-size: 6.5pt;
             padding: 1px 4px;
             border-radius: 3px;
-            background: #e0f2fe;
-            color: #0369a1;
-            font-weight: 600;
+            background: #fff7ed;
+            color: #9a3412;
+            font-weight: 700;
             margin-top: 2px;
         }
 
@@ -331,11 +331,12 @@
 
         /* FOOTER ROW TOTAL */
         .po-table tfoot tr td {
-            background: #f1f5f9;
+            background: #fffaf0;
             font-weight: 800;
-            border: 1.5px solid #94a3b8;
+            border: 1.5px solid #f5a623;
             padding: 6px 8px;
             font-size: 8pt;
+            color: #000000;
         }
 
         /* ═══════════════════════════════════════════════════
@@ -350,7 +351,7 @@
 
         .sig-box {
             width: 30%;
-            border: 1px solid #cbd5e1;
+            border: 1px solid #f5a623;
             border-radius: 4px;
             text-align: center;
             padding: 8px 10px;
@@ -361,13 +362,14 @@
             font-size: 7.8pt;
             font-weight: 800;
             text-transform: uppercase;
-            color: #334155;
+            color: #000000;
             margin-bottom: 2px;
         }
 
         .sig-subrole {
             font-size: 6.8pt;
-            color: #64748b;
+            color: #334155;
+            font-weight: 700;
         }
 
         .sig-space {
@@ -375,11 +377,11 @@
         }
 
         .sig-name {
-            border-top: 1px solid #94a3b8;
+            border-top: 1px solid #f5a623;
             padding-top: 4px;
             font-size: 7.5pt;
             font-weight: 700;
-            color: #0f172a;
+            color: #000000;
         }
 
         /* ═══════════════════════════════════════════════════
@@ -400,7 +402,7 @@
 
     {{-- TOOLBAR KONTROL LAYAR (HIDDEN ON PRINT) --}}
     <div class="no-print">
-        <a href="{{ route('purchase-orders.index') }}" class="btn-ctl btn-back">
+        <a href="{{ route('purchase-orders.index', array_filter(['project_id' => request('project_id')])) }}" class="btn-ctl btn-back">
             <i class="fa fa-arrow-left"></i> Kembali
         </a>
 
@@ -412,7 +414,7 @@
             </a>
             
             <a href="{{ route('purchase-orders.weekly-report', array_merge(request()->query(), ['date' => $currentWeekDate])) }}" 
-               class="btn-ctl {{ $targetDate->isCurrentWeek() ? 'btn-mode-official' : 'btn-nav' }}" title="Minggu Ini">
+               class="btn-ctl {{ $targetDate->isCurrentWeek() ? 'btn-active' : 'btn-nav' }}" title="Minggu Ini">
                 Minggu Ini (W{{ \Carbon\Carbon::now()->weekOfMonth }})
             </a>
 
@@ -422,10 +424,17 @@
             </a>
         </div>
 
-        {{-- Date Picker --}}
+        {{-- Filter Proyek & Date Picker --}}
         <form method="GET" action="{{ route('purchase-orders.weekly-report') }}" style="display:inline-flex; align-items:center; gap:4px;">
             @if(request('mode')) <input type="hidden" name="mode" value="{{ request('mode') }}"> @endif
-            @if(request('project_id')) <input type="hidden" name="project_id" value="{{ request('project_id') }}"> @endif
+            <select name="project_id" class="select-filter" onchange="this.form.submit()" title="Filter Proyek">
+                <option value="">Semua Proyek</option>
+                @foreach($projects as $proj)
+                    <option value="{{ $proj->id }}" {{ (string) request('project_id', $selectedProject?->id) === (string) $proj->id ? 'selected' : '' }}>
+                        {{ $proj->name }}
+                    </option>
+                @endforeach
+            </select>
             <input type="date" name="date" value="{{ $targetDate->format('Y-m-d') }}" class="select-filter" onchange="this.form.submit()" title="Pilih Tanggal Tertentu">
         </form>
 
@@ -504,13 +513,7 @@
         <div class="meta-strip">
             <div class="meta-item">
                 <span class="meta-lbl">Proyek:</span>
-                <span class="meta-val">
-                    @if(request('project_id') && ($p = $projects->firstWhere('id', request('project_id'))))
-                        {{ $p->name }}
-                    @else
-                        Semua Proyek Konsolidasi
-                    @endif
-                </span>
+                <span class="meta-val">{{ $projectDisplayName ?? 'Semua Proyek Konsolidasi' }}</span>
             </div>
             <div class="meta-item">
                 <span class="meta-lbl">Total PO:</span>
@@ -559,12 +562,12 @@
                     <tr>
                         <td class="col-no">{{ $idx + 1 }}</td>
                         <td class="col-nopo">
-                            <strong style="color:#0f172a;font-size:7.5pt;">{{ $order->po_number }}</strong>
+                            <strong style="color:#000000;font-size:7.5pt;">{{ $order->po_number }}</strong>
                             @if($order->procurementRequest)
                                 <div><span class="po-ref-tag">PR: {{ $order->procurementRequest->pr_number }}</span></div>
                             @endif
                             @if($linkedMr)
-                                <div><span class="po-ref-tag" style="background:#fef3c7;color:#92400e;">MR: #{{ $linkedMr->request_number }}</span></div>
+                                <div><span class="po-ref-tag" style="background:transparent;color:#9a3412;padding:0;">MR: #{{ $linkedMr->request_number }}</span></div>
                             @endif
                         </td>
                         <td class="col-tgl">{{ $order->order_date ? $order->order_date->format('d/m/Y') : '-' }}</td>
@@ -638,7 +641,7 @@
             $ttdFormatted = $tglTtd->format('d') . ' ' . ($bulanId[$tglTtd->month] ?? '') . ' ' . $tglTtd->format('Y');
         @endphp
 
-        <div style="text-align:right;font-size:7.5pt;color:#475569;margin-top:14px;margin-bottom:4px;">
+        <div style="text-align:right;font-size:7.5pt;color:#000000;font-weight:700;margin-top:14px;margin-bottom:4px;">
             Sleman / Yogyakarta, {{ $ttdFormatted }}
         </div>
 

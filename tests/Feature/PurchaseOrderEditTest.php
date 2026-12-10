@@ -303,5 +303,51 @@ class PurchaseOrderEditTest extends TestCase
         $this->assertNull($po->approved_at);
         $this->assertEquals(25 * 70000, (float)$po->total_amount);
         $this->assertEquals(25, (float)$this->mrItemA->fresh()->qty_ordered);
+
+        // Setelah edit PO, tombol Setujui PO tidak muncul pada halaman detail bagi pembuat Admin Pengadaan
+        $afterEditShow = $this->actingAs($this->adminPO)->get(route('purchase-orders.show', $po));
+        $afterEditShow->assertStatus(200);
+        $afterEditShow->assertDontSee('Setujui PO');
+    }
+
+    public function test_setujui_po_button_is_hidden_right_after_edit_even_for_admin_pusat()
+    {
+        $poForAdminPusat = PurchaseOrder::create([
+            'supplier_id'           => $this->supplierA->id,
+            'delivery_warehouse_id' => $this->warehouse->id,
+            'material_request_id'   => $this->mr->id,
+            'created_by'            => $this->adminPO->id,
+            'status'                => 'sent',
+            'order_date'            => now()->toDateString(),
+            'total_amount'          => 700000,
+        ]);
+        PurchaseOrderItem::create([
+            'purchase_order_id'        => $poForAdminPusat->id,
+            'material_id'              => $this->materialA->id,
+            'material_request_item_id' => $this->mrItemA->id,
+            'quantity'                 => 10,
+            'unit_price'               => 70000,
+            'subtotal'                 => 700000,
+        ]);
+
+        $adminPusatUpdate = $this->actingAs($this->adminPusat)
+            ->followingRedirects()
+            ->put(route('purchase-orders.update', $poForAdminPusat), [
+                'supplier_id'           => $this->supplierA->id,
+                'delivery_warehouse_id' => $this->warehouse->id,
+                'material_request_id'   => $this->mr->id,
+                'order_date'            => now()->toDateString(),
+                'items'                 => [
+                    [
+                        'material_id'              => $this->materialA->id,
+                        'material_request_item_id' => $this->mrItemA->id,
+                        'quantity'                 => 12,
+                        'unit_price'               => 70000,
+                    ],
+                ],
+            ]);
+        $adminPusatUpdate->assertStatus(200);
+        $adminPusatUpdate->assertSee('Edit PO');
+        $adminPusatUpdate->assertDontSee('Setujui PO');
     }
 }

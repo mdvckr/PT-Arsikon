@@ -15,7 +15,7 @@
         body {
             font-family: 'Helvetica', 'Arial', sans-serif;
             font-size: 7.5pt;
-            color: #111827;
+            color: #000000;
             background: #ffffff;
             line-height: 1.25;
             margin: 0;
@@ -25,7 +25,7 @@
         /* HEADER KORPORAT */
         .header-tbl {
             width: 100%;
-            border-bottom: 2px solid #0f172a;
+            border-bottom: 2px solid #f5a623;
             padding-bottom: 6px;
             margin-bottom: 8px;
         }
@@ -57,7 +57,7 @@
         .badge-code {
             font-size: 7pt;
             font-weight: bold;
-            background: #0f172a;
+            background: #f5a623;
             color: #ffffff;
             padding: 3px 6px;
             text-transform: uppercase;
@@ -85,33 +85,33 @@
             font-size: 11pt;
             font-weight: bold;
             text-transform: uppercase;
-            color: #0f172a;
+            color: #000000;
             margin: 0 0 3px 0;
         }
 
         .period-pill {
-            background: #eff6ff;
-            color: #1e40af;
+            background: #fff7ed;
+            color: #9a3412;
             font-size: 7.5pt;
             font-weight: bold;
             padding: 2px 10px;
-            border: 1px solid #bfdbfe;
+            border: 1px solid #fdba74;
             display: inline-block;
         }
 
         /* METADATA STRIP */
         .meta-tbl {
             width: 100%;
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
+            background: #fffaf0;
+            border: 1px solid #f5a623;
             margin-bottom: 6px;
             font-size: 7pt;
         }
         .meta-tbl td {
             padding: 3px 6px;
         }
-        .meta-lbl { font-weight: bold; color: #64748b; }
-        .meta-val { font-weight: bold; color: #0f172a; }
+        .meta-lbl { font-weight: bold; color: #000000; }
+        .meta-val { font-weight: bold; color: #000000; }
 
         /* DATA TABLE */
         .data-tbl {
@@ -121,26 +121,24 @@
         }
 
         .data-tbl th {
-            background: #0f172a;
-            color: #ffffff;
+            background: #fffaf0;
+            color: #000000;
             font-weight: bold;
             text-align: center;
             vertical-align: middle;
             padding: 4px 3px;
-            border: 1px solid #334155;
+            border: 1px solid #f5a623;
             font-size: 6.8pt;
             text-transform: uppercase;
         }
 
         .data-tbl td {
-            border: 1px solid #cbd5e1;
+            border: 1px solid #f5a623;
             padding: 3px 4px;
             vertical-align: top;
             font-size: 6.8pt;
-        }
-
-        .data-tbl tr:nth-child(even) td {
-            background: #fcfdfe;
+            font-weight: bold;
+            color: #000000;
         }
 
         .col-no      { width: 3%; text-align: center; }
@@ -155,15 +153,15 @@
 
         .item-line {
             margin-bottom: 2px;
-            border-bottom: 1px dashed #f1f5f9;
+            border-bottom: 1px dashed #fed7aa;
             padding-bottom: 1px;
         }
 
         .ref-tag {
             font-size: 6pt;
             padding: 1px 3px;
-            background: #e0f2fe;
-            color: #0369a1;
+            background: #fff7ed;
+            color: #9a3412;
             font-weight: bold;
             display: inline-block;
         }
@@ -185,11 +183,12 @@
 
         /* FOOTER ROW */
         .data-tbl tfoot td {
-            background: #f1f5f9;
+            background: #fffaf0;
             font-weight: bold;
-            border: 1.5px solid #94a3b8;
+            border: 1.5px solid #f5a623;
             padding: 4px 6px;
             font-size: 7.5pt;
+            color: #000000;
         }
 
         /* TANDA TANGAN */
@@ -202,7 +201,7 @@
 
         .sig-box {
             width: 33.33%;
-            border: 1px solid #cbd5e1;
+            border: 1px solid #f5a623;
             text-align: center;
             padding: 6px 8px;
             background: #ffffff;
@@ -212,12 +211,12 @@
             font-size: 7.5pt;
             font-weight: bold;
             text-transform: uppercase;
-            color: #334155;
+            color: #000000;
         }
 
         .sig-subrole {
             font-size: 6.5pt;
-            color: #64748b;
+            color: #334155;
         }
 
         .sig-space {
@@ -225,11 +224,11 @@
         }
 
         .sig-name {
-            border-top: 1px solid #94a3b8;
+            border-top: 1px solid #f5a623;
             padding-top: 3px;
             font-size: 7.2pt;
             font-weight: bold;
-            color: #0f172a;
+            color: #000000;
         }
 
         /* DOC FOOTER */
@@ -287,13 +286,7 @@
         <tr>
             <td style="width: 25%;">
                 <span class="meta-lbl">Proyek:</span>
-                <span class="meta-val">
-                    @if(request('project_id') && ($p = $projects->firstWhere('id', request('project_id'))))
-                        {{ $p->name }}
-                    @else
-                        Semua Proyek Konsolidasi
-                    @endif
-                </span>
+                <span class="meta-val">{{ $projectDisplayName ?? 'Semua Proyek Konsolidasi' }}</span>
             </td>
             <td style="width: 25%;">
                 <span class="meta-lbl">Total PO:</span>
