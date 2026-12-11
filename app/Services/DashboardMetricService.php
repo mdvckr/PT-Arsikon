@@ -304,6 +304,22 @@ class DashboardMetricService {
             })
             ->count();
 
+        $materialUsageScope = MaterialUsage::where('status', 'completed')
+            ->when(
+                $warehouseId,
+                fn($q) => $q->where('warehouse_id', $warehouseId),
+                fn($q) => $q->whereIn('warehouse_id', $accessibleIds)
+            );
+
+        $materialUsageTodayCount = (clone $materialUsageScope)
+            ->whereDate('usage_date', now()->toDateString())
+            ->count();
+
+        $materialUsageMonthCount = (clone $materialUsageScope)
+            ->whereYear('usage_date', now()->year)
+            ->whereMonth('usage_date', now()->month)
+            ->count();
+
         return compact(
             'totalMaterials',
             'totalTools',
@@ -318,7 +334,9 @@ class DashboardMetricService {
             'toolsMaintenance',
             'inventoryByCategory',
             'incomingTodayCount',
-            'incomingLateCount'
+            'incomingLateCount',
+            'materialUsageTodayCount',
+            'materialUsageMonthCount'
         );
     }
 

@@ -152,14 +152,18 @@
     <!-- Data Presentation: Grouped per 1 Minggu -> Hari -> Daftar Pemakaian -->
     @forelse($groupedUsages as $weekLabel => $dailyGroups)
         @php
-            $weekUsagesCount = $dailyGroups->flatten(1)->count();
-            $weekItemsCount = $dailyGroups->flatten(1)->sum(fn($u) => $u->items->count());
+            $weekFlat = $dailyGroups->flatten(1);
+            $weekUsagesCount = $weekFlat->count();
+            $weekItemsCount = $weekFlat->sum(fn($u) => $u->items->count());
             $weekId = 'week-' . \Illuminate\Support\Str::slug($weekLabel);
             $isFirstWeek = $loop->first;
+            $firstWeekDate = \Carbon\Carbon::parse($weekFlat->first()->usage_date);
+            $weekStartParam = $firstWeekDate->copy()->startOfWeek(\Carbon\Carbon::MONDAY)->format('Y-m-d');
+            $weekEndParam = $firstWeekDate->copy()->endOfWeek(\Carbon\Carbon::SUNDAY)->format('Y-m-d');
         @endphp
         <div class="card mb-3" style="border:1px solid #e2e8f0;border-radius:10px;background:#ffffff;box-shadow:0 2px 6px -1px rgba(0,0,0,0.03);overflow:hidden;">
             {{-- Week Header Bar with Accordion toggle --}}
-            <div class="card-header" style="background:#f8fafc;border-bottom:1px solid #e2e8f0;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none;transition:background 0.15s ease;" onclick="toggleWeekAccordion('{{ $weekId }}')" onmouseover="this.style.background='#f1f5f9'" onmouseout="this.style.background='#f8fafc'">
+            <div class="card-header" style="background:#f8fafc;border-bottom:1px solid #e2e8f0;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none;transition:background 0.15s ease;flex-wrap:wrap;gap:10px;" onclick="toggleWeekAccordion('{{ $weekId }}')" onmouseover="this.style.background='#f1f5f9'" onmouseout="this.style.background='#f8fafc'">
                 <div style="display:flex;align-items:center;gap:10px;">
                     <div style="width:32px;height:32px;border-radius:8px;background:#eff6ff;color:#2563eb;display:flex;align-items:center;justify-content:center;border:1px solid #bfdbfe;">
                         <x-lucide-calendar-range style="width:16px;height:16px;" />
@@ -173,7 +177,15 @@
                         </div>
                     </div>
                 </div>
-                <div style="display:flex;align-items:center;gap:10px;">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <a href="{{ route('material-usages.export-weekly', array_filter(['week_start' => $weekStartParam, 'week_end' => $weekEndParam, 'warehouse_id' => request('warehouse_id'), 'search' => request('search')])) }}"
+                       onclick="event.stopPropagation();"
+                       class="btn btn-sm"
+                       title="Export Excel Minggu Ini"
+                       style="background:#ffffff;color:#15803d;border:1px solid #bbf7d0;font-size:11px;padding:4px 10px;border-radius:6px;font-weight:600;display:inline-flex;align-items:center;gap:5px;text-decoration:none;">
+                        <x-lucide-file-spreadsheet style="width:13px;height:13px;" />
+                        <span>Export Excel</span>
+                    </a>
                     <span class="badge" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;font-size:11px;padding:3px 8px;border-radius:6px;font-weight:600;">
                         {{ $weekUsagesCount }} Transaksi
                     </span>
@@ -280,7 +292,7 @@
                                                     <x-lucide-eye style="width:13px;height:13px;" />
                                                 </a>
                                                 @if($usage->status !== 'cancelled')
-                                                <a href="{{ route('material-usages.print', $usage) }}" target="_blank" class="btn btn-sm btn-light border" title="Cetak Bon" style="width:28px;height:28px;padding:0;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;color:#64748b;background:#f8fafc;">
+                                                <a href="{{ route('material-usages.print', $usage) }}" target="_blank" class="btn btn-sm btn-light border" title="Cetak Pemakaian Material" style="width:28px;height:28px;padding:0;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;color:#64748b;background:#f8fafc;">
                                                     <x-lucide-printer style="width:13px;height:13px;" />
                                                 </a>
                                                 @endif

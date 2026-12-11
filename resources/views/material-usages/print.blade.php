@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Bon Pengeluaran Material — {{ $materialUsage->usage_number }}</title>
+    <title>Pemakaian Material — {{ $materialUsage->usage_number }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
@@ -213,7 +213,7 @@
 
         <!-- Judul Dokumen -->
         <div class="doc-title">
-            <h2>BUKTI PENGELUARAN MATERIAL (BON LAPANGAN)</h2>
+            <h2>PEMAKAIAN MATERIAL</h2>
             <div class="doc-num">{{ $materialUsage->usage_number }}</div>
         </div>
 

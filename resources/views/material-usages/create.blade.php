@@ -817,7 +817,7 @@
             <span style="font-size:12px;font-weight:600;"><span id="mobileUsageItemCount">0</span> Item Siap</span>
         </div>
         <button type="button" onclick="scrollToBonForm()" class="btn btn-sm btn-primary" style="padding:5px 12px;font-size:11.5px;font-weight:600;border-radius:5px;box-shadow:none;">
-            Simpan Bon &darr;
+            Simpan Pemakaian Material &darr;
         </button>
     </div>
 

@@ -136,32 +136,24 @@
         </div>
     </a>
 
-    {{-- Card 2: Field Requests & Material Operations --}}
-    <a href="{{ route('material-requests.index') }}" class="glass-erp-card kpi-erp-card" title="Buka PO Lapangan">
+    {{-- Card 2: Pemakaian Material --}}
+    <a href="{{ route('material-usages.index') }}" class="glass-erp-card kpi-erp-card" title="Buka Pemakaian Material">
         <div>
             <div class="kpi-header-row">
-                <span class="kpi-title-label">PO Lapangan & Pemakaian</span>
+                <span class="kpi-title-label">Pemakaian Material</span>
                 <div class="kpi-icon-lens">
-                    <x-lucide-file-text style="width:15px;height:15px;" />
+                    <x-lucide-package-minus style="width:15px;height:15px;" />
                 </div>
             </div>
-            <div class="kpi-primary-val" style="{{ $pendingRequests > 0 ? 'color:var(--arsikon-amber);' : '' }}">
-                <span>{{ number_format($pendingRequests) }}</span>
-                <span class="val-unit">Permintaan Pending</span>
+            <div class="kpi-primary-val">
+                <span>{{ number_format($materialUsageTodayCount ?? 0) }}</span>
+                <span class="val-unit">Pemakaian Hari Ini</span>
             </div>
         </div>
         <div class="kpi-badge-pills">
-            @if($pendingRequests > 0)
-                <span class="badge-erp-pill badge-pill-amber">
-                    <x-lucide-clock style="width:11px;height:11px;" />
-                    Menunggu Approval
-                </span>
-            @else
-                <span class="badge-erp-pill badge-pill-success">
-                    <x-lucide-circle-check style="width:11px;height:11px;" />
-                    Antrean Bersih
-                </span>
-            @endif
+            <span class="badge-erp-pill badge-pill-gray">
+                {{ number_format($materialUsageMonthCount ?? 0) }} Bulan Ini
+            </span>
 
             @if($lowStockItems > 0)
                 <span class="badge-erp-pill badge-pill-danger">
@@ -169,7 +161,8 @@
                     {{ $lowStockItems }} Kritis
                 </span>
             @else
-                <span class="badge-erp-pill badge-pill-gray">
+                <span class="badge-erp-pill badge-pill-success">
+                    <x-lucide-circle-check style="width:11px;height:11px;" />
                     Stok Aman
                 </span>
             @endif

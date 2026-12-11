@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\WeeklyMaterialUsageExport;
 use App\Models\Inventory;
 use App\Models\Material;
 use App\Models\MaterialUsage;
@@ -10,6 +11,7 @@ use App\Services\MaterialUsageService;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Http\Request;
+use Maatwebsite\Excel\Facades\Excel;
 
 class MaterialUsageController extends Controller
 {
@@ -20,14 +22,14 @@ class MaterialUsageController extends Controller
         $this->usageService = $usageService;
     }
 
-    public function index(Request $request)
+    /**
+     * Bangun query pemakaian material dengan scoping gudang dan filter request.
+     */
+    protected function buildFilteredQuery(Request $request)
     {
-        $this->authorize('view material usages');
-
         $user = auth()->user();
-        $query = MaterialUsage::with(['warehouse', 'project', 'issuedBy', 'items.material.unit']);
+        $query = MaterialUsage::with(['warehouse', 'project', 'issuedBy', 'items.material.unit', 'items.material.category']);
 
-        // Scope to user's authorized warehouses if not Owner/Admin/Admin Logistik Pusat/Admin Pengadaan
         if (!$user->hasAnyRole(['Owner', 'Admin Pusat', 'Admin Logistik Pusat', 'Admin Pengadaan'])) {
             $userWarehouseIds = $user->accessibleWarehouseIds();
             $query->whereIn('warehouse_id', $userWarehouseIds);
@@ -46,7 +48,7 @@ class MaterialUsageController extends Controller
                   ->orWhere('notes', 'like', "%{$search}%")
                   ->orWhereHas('items', function ($itemQ) use ($search) {
                       $itemQ->where('custom_item_name', 'like', "%{$search}%")
-                            ->orWhereHas('material', fn($matQ) => $matQ->where('name', 'like', "%{$search}%")->orWhere('code', 'like', "%{$search}%"));
+                            ->orWhereHas('material', fn($matQ) => $matQ->where('name', 'like', "%{$search}%")->orWhere('sku', 'like', "%{$search}%"));
                   });
             });
         }
@@ -59,13 +61,24 @@ class MaterialUsageController extends Controller
             $query->whereDate('usage_date', '<=', $request->end_date);
         }
 
-        $usages = $query->latest('usage_date')->latest('id')->paginate(30)->withQueryString();
+        return $query;
+    }
+
+    public function index(Request $request)
+    {
+        $this->authorize('view material usages');
+
+        $user = auth()->user();
+        $usages = $this->buildFilteredQuery($request)
+            ->latest('usage_date')
+            ->latest('id')
+            ->paginate(30)
+            ->withQueryString();
 
         // Group collection by Week -> Day for structured view
         $groupedUsages = $usages->getCollection()->groupBy(function ($usage) {
             $cDate = Carbon::parse($usage->usage_date);
             $wNum = $cDate->isoWeek();
-            $wYear = $cDate->isoWeekYear();
             $start = $cDate->copy()->startOfWeek(Carbon::MONDAY)->translatedFormat('d M Y');
             $end   = $cDate->copy()->endOfWeek(Carbon::SUNDAY)->translatedFormat('d M Y');
             return "Minggu Ke-{$wNum} ({$start} - {$end})";
@@ -80,6 +93,39 @@ class MaterialUsageController extends Controller
             : Warehouse::whereIn('id', $user->accessibleWarehouseIds())->orderBy('name')->get();
 
         return view('material-usages.index', compact('usages', 'groupedUsages', 'warehouses'));
+    }
+
+    public function exportWeekly(Request $request)
+    {
+        $this->authorize('view material usages');
+
+        $validated = $request->validate([
+            'week_start' => 'required|date',
+            'week_end'   => 'required|date|after_or_equal:week_start',
+        ]);
+
+        $weekStart = Carbon::parse($validated['week_start'])->startOfDay();
+        $weekEnd   = Carbon::parse($validated['week_end'])->endOfDay();
+        $isoWeek   = $weekStart->isoWeek();
+
+        $usages = $this->buildFilteredQuery($request)
+            ->whereDate('usage_date', '>=', $weekStart->toDateString())
+            ->whereDate('usage_date', '<=', $weekEnd->toDateString())
+            ->orderBy('usage_date')
+            ->orderBy('id')
+            ->get();
+
+        $warehouseLabel = 'Semua Gudang';
+        if ($request->filled('warehouse_id')) {
+            $warehouseLabel = Warehouse::find($request->warehouse_id)?->name ?? 'Semua Gudang';
+        }
+
+        $filename = "pemakaian-material-minggu-{$isoWeek}-{$weekStart->format('Ymd')}.xlsx";
+
+        return Excel::download(
+            new WeeklyMaterialUsageExport($usages, $weekStart, $weekEnd, $isoWeek, $warehouseLabel),
+            $filename
+        );
     }
 
     public function create()

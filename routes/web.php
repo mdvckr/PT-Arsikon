@@ -115,6 +115,7 @@ Route::middleware(['auth', 'auth.session', 'verified'])->group(function () {
 
     // Material Usages (Pemakaian Material Proyek / Lapangan)
     Route::get('/material-requests/{materialRequest}/details', [MaterialUsageController::class, 'getMRDetails'])->name('material-requests.details');
+    Route::get('/material-usages/export-weekly', [MaterialUsageController::class, 'exportWeekly'])->name('material-usages.export-weekly');
     Route::resource('material-usages', MaterialUsageController::class)->only(['index', 'create', 'store', 'show']);
     Route::get('/material-usages/{materialUsage}/print', [MaterialUsageController::class, 'print'])->name('material-usages.print');
     Route::post('/material-usages/{materialUsage}/cancel', [MaterialUsageController::class, 'cancel'])->name('material-usages.cancel');
