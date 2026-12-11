@@ -48,49 +48,49 @@
     @endif
 
     <div class="card mb-4" style="padding:16px 20px;">
-        <div class="flex flex-wrap justify-between items-center gap-3">
-            <div>
-                <span class="font-bold text-slate-800" style="font-size:16px;">
-                    <x-lucide-layers class="text-primary me-2" />Daftar PO Lapangan per Tanggal
-                </span>
-                <p class="text-muted text-xs mb-0">Permintaan dikelompokkan berdasarkan tanggal pembuatan/order agar rapi dan tidak menumpuk.</p>
-            </div>
+        <div class="mb-3">
+            <span class="font-bold text-slate-800" style="font-size:16px;">
+                <x-lucide-layers class="text-primary me-2" />Daftar PO Lapangan per Tanggal
+            </span>
+            <p class="text-muted text-xs mb-0">Permintaan dikelompokkan berdasarkan tanggal pembuatan/order agar rapi dan tidak menumpuk.</p>
+        </div>
 
-            <form method="GET" class="flex flex-wrap gap-2 items-center ms-auto">
-                <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari No. PO / Pemohon / Barang..." class="form-control" style="width:230px;padding:6px 10px;font-size:13px;">
+        <form method="GET" class="flex flex-wrap gap-2 items-center w-full">
+            <div class="flex items-center gap-2" style="flex:1;min-width:240px;">
+                <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari No. PO / Pemohon / Barang..." class="form-control" style="flex:1;min-width:0;width:auto;padding:6px 10px;font-size:13px;">
 
                 <button type="submit" class="btn btn-secondary btn-sm" title="Cari">
                     <x-lucide-search />
                 </button>
+            </div>
 
-                <select name="project_id" class="form-control" style="width:185px;padding:6px 10px;font-size:13px;" onchange="this.form.submit()">
-                    <option value="">Semua Proyek</option>
-                    @foreach($projects as $proj)
-                        <option value="{{ $proj->id }}" {{ request('project_id') == $proj->id ? 'selected' : '' }}>
-                            {{ $proj->name }}
-                        </option>
-                    @endforeach
-                </select>
+            <select name="project_id" class="form-control" style="width:185px;padding:6px 10px;font-size:13px;" onchange="this.form.submit()">
+                <option value="">Semua Proyek</option>
+                @foreach($projects as $proj)
+                    <option value="{{ $proj->id }}" {{ request('project_id') == $proj->id ? 'selected' : '' }}>
+                        {{ $proj->name }}
+                    </option>
+                @endforeach
+            </select>
 
-                <select name="status" class="form-control" style="width:175px;padding:6px 10px;font-size:13px;" onchange="this.form.submit()">
-                    <option value="">Semua Status</option>
-                    <option value="submitted" {{ request('status') === 'submitted' ? 'selected' : '' }}>Menunggu Persetujuan</option>
-                    <option value="approved" {{ request('status') === 'approved' ? 'selected' : '' }}>Disetujui</option>
-                    <option value="partially_fulfilled" {{ request('status') === 'partially_fulfilled' ? 'selected' : '' }}>Sebagian Terpenuhi</option>
-                    <option value="fulfilled" {{ request('status') === 'fulfilled' ? 'selected' : '' }}>Selesai / Terpenuhi</option>
-                    <option value="rejected" {{ request('status') === 'rejected' ? 'selected' : '' }}>Ditolak</option>
-                    <option value="cancelled" {{ request('status') === 'cancelled' ? 'selected' : '' }}>Dibatalkan</option>
-                </select>
+            <select name="status" class="form-control" style="width:175px;padding:6px 10px;font-size:13px;" onchange="this.form.submit()">
+                <option value="">Semua Status</option>
+                <option value="submitted" {{ request('status') === 'submitted' ? 'selected' : '' }}>Menunggu Persetujuan</option>
+                <option value="approved" {{ request('status') === 'approved' ? 'selected' : '' }}>Disetujui</option>
+                <option value="partially_fulfilled" {{ request('status') === 'partially_fulfilled' ? 'selected' : '' }}>Sebagian Terpenuhi</option>
+                <option value="fulfilled" {{ request('status') === 'fulfilled' ? 'selected' : '' }}>Selesai / Terpenuhi</option>
+                <option value="rejected" {{ request('status') === 'rejected' ? 'selected' : '' }}>Ditolak</option>
+                <option value="cancelled" {{ request('status') === 'cancelled' ? 'selected' : '' }}>Dibatalkan</option>
+            </select>
 
-                <input type="date" name="date" value="{{ request('date') }}" class="form-control" style="width:155px;padding:6px 10px;font-size:13px;" title="Filter Tanggal Tertentu" onchange="this.form.submit()">
+            <input type="date" name="date" value="{{ request('date') }}" class="form-control" style="width:155px;padding:6px 10px;font-size:13px;" title="Filter Tanggal Tertentu" onchange="this.form.submit()">
 
-                @if(request('date') || request('status') || request('search') || request('project_id') || request('overdue'))
-                    <a href="{{ route('material-requests.index') }}" class="btn btn-light btn-sm" title="Reset Filter">
-                        <x-lucide-x class="me-1" /> Reset
-                    </a>
-                @endif
-            </form>
-        </div>
+            @if(request('date') || request('status') || request('search') || request('project_id') || request('overdue'))
+                <a href="{{ route('material-requests.index') }}" class="btn btn-light btn-sm" title="Reset Filter">
+                    <x-lucide-x class="me-1" /> Reset
+                </a>
+            @endif
+        </form>
     </div>
 
     {{-- Grouped by Date View --}}
