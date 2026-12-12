@@ -686,7 +686,10 @@ class GoodsReceiptController extends Controller
                     $items[$k]['quantity'] = (float) $qty;
                     $items[$k]['qty_received'] = (float) $qty;
                 }
-                if ((!isset($items[$k]['qty_shipped']) || $items[$k]['qty_shipped'] === '' || $items[$k]['qty_shipped'] === null) && $qty !== null) {
+                $expectedOrderQty = $this->resolveExpectedOrderQty($v);
+                if ($expectedOrderQty !== null) {
+                    $items[$k]['qty_shipped'] = $expectedOrderQty;
+                } elseif ((!isset($items[$k]['qty_shipped']) || $items[$k]['qty_shipped'] === '' || $items[$k]['qty_shipped'] === null) && $qty !== null) {
                     $items[$k]['qty_shipped'] = (float) $qty;
                 }
                 $shippedVal = isset($items[$k]['qty_shipped']) ? (float) $items[$k]['qty_shipped'] : (float) ($qty ?? 0);
@@ -1142,6 +1145,10 @@ class GoodsReceiptController extends Controller
 
         $existingItemsJson = $goodsReceipt->items->map(function ($item) {
             $isTool = $item->isTool();
+            $poQtyRemaining = $this->resolveExpectedOrderQty([
+                'purchase_order_item_id'   => $item->purchase_order_item_id,
+                'material_request_item_id' => $item->material_request_item_id,
+            ]);
             return [
                 'item_type'                => $isTool ? 'tool' : 'material',
                 'material_id'              => $item->material_id,
@@ -1158,7 +1165,8 @@ class GoodsReceiptController extends Controller
                 'brand'                    => $isTool ? ($item->tool?->brand ?? '') : ($item->material?->brand ?? ''),
                 'size'                     => $isTool ? ($item->tool?->size ?? '') : ($item->material?->size ?? ''),
                 'type'                     => $isTool ? ($item->tool?->type ?? '') : ($item->material?->type ?? ''),
-                'qty_shipped'              => (float) $item->qty_shipped,
+                'po_qty_remaining'         => $poQtyRemaining,
+                'qty_shipped'              => $poQtyRemaining ?? (float) $item->qty_shipped,
                 'qty_received'             => (float) $item->qty_received,
                 'quantity'                 => (float) $item->qty_received,
                 'qty_missing'              => (float) $item->qty_missing,
@@ -1280,7 +1288,10 @@ class GoodsReceiptController extends Controller
                     $items[$k]['quantity'] = (float) $qty;
                     $items[$k]['qty_received'] = (float) $qty;
                 }
-                if ((!isset($items[$k]['qty_shipped']) || $items[$k]['qty_shipped'] === '' || $items[$k]['qty_shipped'] === null) && $qty !== null) {
+                $expectedOrderQty = $this->resolveExpectedOrderQty($v);
+                if ($expectedOrderQty !== null) {
+                    $items[$k]['qty_shipped'] = $expectedOrderQty;
+                } elseif ((!isset($items[$k]['qty_shipped']) || $items[$k]['qty_shipped'] === '' || $items[$k]['qty_shipped'] === null) && $qty !== null) {
                     $items[$k]['qty_shipped'] = (float) $qty;
                 }
                 $shippedVal = isset($items[$k]['qty_shipped']) ? (float) $items[$k]['qty_shipped'] : (float) ($qty ?? 0);
@@ -1454,6 +1465,35 @@ class GoodsReceiptController extends Controller
     }
 
     // ── Helper ────────────────────────────────────────────────────────────
+
+    /**
+     * Hitung sisa qty PO/MR sebagai acuan qty_shipped yang terkunci agar tidak berubah saat penerimaan parsial.
+     */
+    protected function resolveExpectedOrderQty(array $itemRow): ?float
+    {
+        if (!empty($itemRow['purchase_order_item_id'])) {
+            $poi = \App\Models\PurchaseOrderItem::find($itemRow['purchase_order_item_id']);
+            if ($poi) {
+                $remaining = max(0, (float) $poi->quantity - (float) $poi->received_qty - (float) $poi->lost_qty - (float) $poi->short_closed_qty);
+                if ($remaining > 0) {
+                    return $remaining;
+                }
+            }
+        }
+
+        if (!empty($itemRow['material_request_item_id'])) {
+            $mri = \App\Models\MaterialRequestItem::find($itemRow['material_request_item_id']);
+            if ($mri) {
+                $approved = (float) ($mri->qty_approved > 0 ? $mri->qty_approved : $mri->qty_requested);
+                $remaining = max(0, $approved - (float) $mri->qty_received);
+                if ($remaining > 0) {
+                    return $remaining;
+                }
+            }
+        }
+
+        return null;
+    }
 
     protected function accessibleWarehouses()
     {

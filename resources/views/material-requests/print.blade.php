@@ -7,13 +7,31 @@
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 
+        @page {
+            size: A4 portrait;
+            margin: 8mm 10mm;
+        }
+
         body {
             font-family: Arial, Helvetica, sans-serif;
-            font-size: 12px;
+            font-size: 11.5px;
             font-weight: bold;
-            background: #fff;
+            background: #f8fafc;
             color: #000;
-            padding: 18px 24px;
+            padding: 0;
+            margin: 0;
+        }
+
+        .mr-sheet {
+            background: #ffffff;
+            width: 210mm;
+            max-width: calc(100% - 24px);
+            min-height: 277mm;
+            margin: 56px auto 30px auto;
+            padding: 10mm;
+            border: 1px solid #e2e8f0;
+            border-radius: 4px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
         }
 
         /* ── HEADER ─────────────────────────────── */
@@ -77,8 +95,8 @@
             align-items: center;
         }
 
-        .hf-left { flex: 1; }
-        .hf-right { min-width: 230px; }
+        .hf-left { flex: 1; min-width: 0; }
+        .hf-right { min-width: 205px; }
 
         .hf-row {
             display: flex;
@@ -100,7 +118,8 @@
 
         .hf-val {
             border-bottom: 1px solid #f5a623;
-            min-width: 180px;
+            min-width: 140px;
+            flex: 1;
             padding-bottom: 1px;
             font-weight: bold;
             color: #000;
@@ -168,10 +187,10 @@
 
         .item-table tr:nth-child(even) td { background: #fff; }
         .no-col  { text-align: center; width: 28px; font-weight: bold; }
-        .qty-col { text-align: center; width: 60px; font-weight: bold; }
+        .qty-col { text-align: center; width: 58px; font-weight: bold; }
         .sat-col { text-align: center; width: 46px; font-weight: bold; }
-        .tgl-col { text-align: center; width: 74px; }
-        .empty-row td { height: 24px; }
+        .tgl-col { text-align: center; width: 64px; }
+        .empty-row td { height: 28px; }
 
         /* ── SIGNATURE ──────────────────────────── */
         .sign-section {
@@ -236,11 +255,12 @@
                 color-adjust: exact !important;
             }
             .print-controls { display: none !important; }
-            body { padding: 8px 12px; color: #000 !important; font-weight: bold !important; }
+            body { background: #fff !important; padding: 0 !important; margin: 0 !important; color: #000 !important; font-weight: bold !important; }
+            .mr-sheet { width: 100% !important; max-width: 100% !important; min-height: auto !important; margin: 0 !important; padding: 0 !important; border: none !important; box-shadow: none !important; }
             .doc-title-bar { background-color: #f5a623 !important; color: #ffffff !important; }
             .item-table th { background-color: #ffffff !important; color: #000000 !important; }
             .item-table .th-sub { background-color: #fffaf0 !important; color: #000000 !important; }
-            @page { size: A4 landscape; margin: 10mm; }
+            @page { size: A4 portrait; margin: 8mm 10mm; }
         }
     </style>
 </head>
@@ -263,6 +283,7 @@
         $emptyRows = max(0, $minRows - $items->count());
     @endphp
 
+    <div class="mr-sheet">
     {{-- HEADER --}}
     <div class="doc-header">
         <div class="header-logo-box">
@@ -314,10 +335,10 @@
                 <th rowspan="2">KETERANGAN</th>
             </tr>
             <tr>
-                <th class="th-sub" style="min-width:160px;">NAMA BAHAN</th>
-                <th class="th-sub" style="min-width:110px;">SPESIFIKASI</th>
+                <th class="th-sub" style="min-width:120px;">NAMA BAHAN</th>
+                <th class="th-sub" style="min-width:85px;">SPESIFIKASI</th>
                 <th class="th-sub tgl-col">TANGGAL</th>
-                <th class="th-sub" style="min-width:100px;">ALOKASI</th>
+                <th class="th-sub" style="min-width:80px;">ALOKASI</th>
             </tr>
         </thead>
         <tbody>
@@ -389,6 +410,7 @@
         @if($mr->notes)
             <br>- <em>{{ $mr->notes }}</em>
         @endif
+    </div>
     </div>
 
 </body>

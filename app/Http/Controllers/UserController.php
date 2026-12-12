@@ -83,7 +83,7 @@ class UserController extends Controller
             $query->role($request->role);
         }
 
-        $users = $query->latest()->paginate(15)->withQueryString();
+        $users = $query->orderBy('created_at', 'asc')->orderBy('id', 'asc')->paginate(15)->withQueryString();
         $roles = $this->getOrderedRoles();
 
         return view('users.index', compact(

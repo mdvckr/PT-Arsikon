@@ -43,7 +43,7 @@
         </select>
 
         <div class="flex items-center gap-1">
-            <span class="text-xs text-muted" style="white-space:nowrap;">Tarif:</span>
+            <span class="text-xs text-muted" style="white-space:nowrap;">PPN:</span>
             <input type="number" step="0.01" min="0" max="100"
                    name="items[{{ $idx }}][ppn_rate]"
                    value="{{ $rate }}"

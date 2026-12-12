@@ -5,8 +5,8 @@
     <title>{{ $reportTitle }} - {{ $periodLabel }}</title>
     <style>
         @page {
-            size: a4 landscape;
-            margin: 8mm 10mm 10mm 10mm;
+            size: a4 portrait;
+            margin: 8mm 8mm 10mm 8mm;
         }
 
         body {
@@ -45,16 +45,16 @@
             color: #000000;
             font-weight: bold;
             text-align: center;
-            padding: 5px 4px;
+            padding: 4px 3px;
             border: 1px solid #f5a623;
-            font-size: 7pt;
+            font-size: 6.8pt;
             text-transform: uppercase;
         }
         .data-tbl td {
             border: 1px solid #f5a623;
-            padding: 4px 5px;
+            padding: 3px 4px;
             vertical-align: top;
-            font-size: 7pt;
+            font-size: 6.8pt;
             font-weight: bold;
             color: #000000;
         }
@@ -116,13 +116,13 @@
         <thead>
             <tr>
                 <th style="width:4%;">#</th>
-                <th style="width:14%;">No. PO Lapangan</th>
-                <th style="width:8%;">Tgl Order</th>
-                <th style="width:8%;">Dibutuhkan</th>
-                <th style="width:12%;">Pemohon</th>
-                <th style="width:15%;">Sumber → Proyek</th>
-                <th style="width:28%;">Rincian Material & Spesifikasi</th>
-                <th style="width:11%;">Status</th>
+                <th style="width:13%;">No. PO Lapangan</th>
+                <th style="width:9%;">Tgl Order</th>
+                <th style="width:10.5%;">Dibutuhkan</th>
+                <th style="width:11.5%;">Pemohon</th>
+                <th style="width:14.5%;">Sumber → Proyek</th>
+                <th style="width:25.5%;">Rincian Material & Spesifikasi</th>
+                <th style="width:12%;">Status</th>
             </tr>
         </thead>
         <tbody>
@@ -131,7 +131,7 @@
                     <td style="text-align:center;">{{ $idx + 1 }}</td>
                     <td>{{ $mr->request_number }}</td>
                     <td style="text-align:center;">{{ $mr->created_at ? $mr->created_at->timezone('Asia/Jakarta')->format('d/m/Y') : '-' }}</td>
-                    <td style="text-align:center;">{{ $mr->needed_at ? \Carbon\Carbon::parse($mr->needed_at)->format('d/m/Y') : '-' }}</td>
+                    <td style="text-align:center;">{{ $mr->effectiveNeededAt()?->format('d/m/Y') ?? '-' }}</td>
                     <td>{{ $mr->requestedBy?->name ?? '-' }}</td>
                     <td>
                         {{ $mr->fromWarehouse?->name ?? 'Pengadaan' }}

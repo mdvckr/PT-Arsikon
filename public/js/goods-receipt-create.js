@@ -1177,12 +1177,15 @@ function addRow(type, opts) {
     const initialBrand = opts.brand || opts.custom_brand || (foundMasterItem ? (foundMasterItem.brand || '') : '');
     const initialSize = opts.size || opts.custom_size || opts.specification || (foundMasterItem ? (foundMasterItem.size || '') : '');
     const initialUnit = opts.custom_unit || opts.unit || opts.unit_abbr || opts.abbr || (foundMasterItem ? (foundMasterItem.abbr || (isTool ? 'UNIT' : '')) : (isTool ? 'UNIT' : ''));
+    const isPoLocked = Boolean(opts.purchase_order_item_id || opts.material_request_item_id || opts.purchase_order_number || opts.po_number);
     let initialQty = (opts.quantity != null) ? opts.quantity : ((opts.qty_received != null) ? opts.qty_received : ((opts.qty != null) ? opts.qty : 0));
     if (isTool && initialQty !== '' && initialQty !== null) {
         const numQty = parseFloat(initialQty);
         initialQty = (isNaN(numQty) || numQty < 1) ? 1 : Math.round(numQty);
     }
-    let initialShipped = (opts.qty_shipped != null && opts.qty_shipped !== '') ? opts.qty_shipped : initialQty;
+    let initialShipped = (opts.po_qty_remaining != null && opts.po_qty_remaining > 0)
+        ? opts.po_qty_remaining
+        : ((opts.qty_shipped != null && opts.qty_shipped !== '') ? opts.qty_shipped : initialQty);
     if (isTool && initialShipped !== '' && initialShipped !== null) {
         const numShip = parseFloat(initialShipped);
         initialShipped = (isNaN(numShip) || numShip < 1) ? 1 : Math.round(numShip);
@@ -1476,15 +1479,17 @@ function addRow(type, opts) {
         + '<td class="col-shipped" style="vertical-align:top;padding-top:10px;">'
         + '<input type="number" name="items[' + idx + '][qty_shipped]" id="item-shipped-' + idx + '" class="form-control text-center shipped-input" '
         + 'value="' + initialShipped + '" min="0" step="' + (isTool ? '1' : 'any') + '" '
-        + 'placeholder="0" data-idx="' + idx + '" '
+        + 'placeholder="0" data-idx="' + idx + '" data-po-locked="' + (isPoLocked ? 'true' : 'false') + '" data-auto-synced="' + (isPoLocked ? 'false' : 'true') + '" '
+        + (isPoLocked ? 'readonly ' : '')
         + 'oninput="onShippedInput(' + idx + ')" onchange="validateQtyInput(this, ' + (isTool ? 'true' : 'false') + '); onShippedInput(' + idx + ');" '
-        + 'style="font-weight:700;font-size:13px;color:#334155;border-radius:7px;height:38px;" title="Kuantitas yang tertera di surat jalan atau nota vendor">'
+        + 'style="font-weight:700;font-size:13px;border-radius:7px;height:38px;' + (isPoLocked ? 'background:#f1f5f9;color:#475569;border:1.5px solid #cbd5e1;cursor:not-allowed;' : 'color:#334155;') + '" '
+        + 'title="' + (isPoLocked ? 'Qty tetap sesuai Purchase Order (tidak dapat diubah)' : 'Kuantitas yang tertera di surat jalan atau nota vendor') + '">'
         + '</td>'
 
         // Col 9: Diterima (Stok) *
         + '<td class="col-qty" style="vertical-align:top;padding-top:10px;">'
         + '<input type="number" name="items[' + idx + '][quantity]" id="item-qty-' + idx + '" class="form-control qty-input text-center" '
-        + 'value="' + initialQty + '" min="' + (isTool ? '1' : '0.01') + '" step="' + (isTool ? '1' : 'any') + '" '
+        + 'value="' + initialQty + '" min="' + (isTool ? '1' : '0.01') + '" ' + (isPoLocked && parseFloat(initialShipped) > 0 ? 'max="' + initialShipped + '" data-max-po="' + initialShipped + '" ' : '') + 'step="' + (isTool ? '1' : 'any') + '" '
         + 'placeholder="' + (isTool ? '1' : '0') + '" required data-idx="' + idx + '" '
         + 'oninput="onReceivedInput(' + idx + ')" onchange="validateQtyInput(this, ' + (isTool ? 'true' : 'false') + '); onReceivedInput(' + idx + ');" '
         + 'style="font-weight:800;font-size:13.5px;color:#1e3a8a;border:2px solid #3b82f6;border-radius:7px;box-shadow:0 1px 3px rgba(37,99,235,0.08);height:38px;" title="Kuantitas fisik diterima baik yang menambah stok gudang">'
@@ -1529,7 +1534,7 @@ function addRow(type, opts) {
     // If master item was found on initialization, trigger metadata & stages
     if (!isCustom && foundMasterItem) {
         const selEl = document.getElementById('item-select-' + idx);
-        if (selEl) onItemChange(selEl, idx, isTool);
+        if (selEl) onItemChange(selEl, idx, isTool, isPoLocked);
     }
 
     const itemType = isTool ? 'tool' : 'material';
@@ -1669,7 +1674,7 @@ function removeRow(idx) {
 // ITEM CHANGE - auto-fill supplier, qty, stages
 // ============================================================
 
-function onItemChange(sel, idx, isTool) {
+function onItemChange(sel, idx, isTool, preservePoQty) {
     if (!sel || !sel.options || sel.selectedIndex < 0) {
         return;
     }
@@ -1786,7 +1791,7 @@ function onItemChange(sel, idx, isTool) {
     }
 
     // AUTO-FILL QTY dari tahap pertama yang planned
-    const firstPlanned = (item.planned_stages || [])[0];
+    const firstPlanned = !preservePoQty ? (item.planned_stages || [])[0] : null;
     if (firstPlanned) {
         const qtyInput = document.getElementById('item-qty-' + idx);
         const shippedInput = document.getElementById('item-shipped-' + idx);
@@ -1841,7 +1846,7 @@ function onItemChange(sel, idx, isTool) {
     if (metaContainer) metaContainer.innerHTML = metaHtml;
 
     // Auto-apply tahap terpilih (silent) — 1 tahap maupun multi
-    if (plannedStages.length > 0) {
+    if (!preservePoQty && plannedStages.length > 0) {
         let targetIdx = 0;
         const stageInputEl2 = document.getElementById('stage-input-' + idx);
         const currentStageLower2 = stageInputEl2 ? stageInputEl2.value.trim().toLowerCase() : '';
@@ -2814,7 +2819,13 @@ function onReceivedInput(idx) {
     const shippedInput = document.getElementById('item-shipped-' + idx);
     if (!qtyInput) return;
 
-    if (shippedInput && (shippedInput.value === '' || shippedInput.dataset.autoSynced !== 'false')) {
+    const maxPo = parseFloat(qtyInput.dataset.maxPo);
+    const curVal = parseFloat(qtyInput.value);
+    if (!isNaN(maxPo) && !isNaN(curVal) && curVal > maxPo) {
+        qtyInput.value = maxPo;
+    }
+
+    if (shippedInput && !shippedInput.readOnly && shippedInput.dataset.poLocked !== 'true' && (shippedInput.value === '' || shippedInput.dataset.autoSynced !== 'false')) {
         shippedInput.value = qtyInput.value;
         shippedInput.dataset.autoSynced = 'true';
     }
@@ -2824,6 +2835,9 @@ function onReceivedInput(idx) {
 
 function onShippedInput(idx) {
     const shippedInput = document.getElementById('item-shipped-' + idx);
+    if (shippedInput && (shippedInput.readOnly || shippedInput.dataset.poLocked === 'true')) {
+        return;
+    }
     if (shippedInput) {
         shippedInput.dataset.autoSynced = 'false';
     }
@@ -2927,16 +2941,24 @@ function recalcRow(idx) {
 }
 
 function validateQtyInput(input, isTool) {
+    if (input.readOnly) {
+        return;
+    }
     let val = parseFloat(input.value);
+    const maxPo = parseFloat(input.dataset.maxPo);
     if (isTool) {
         if (isNaN(val) || val < 1) {
             input.value = 1;
         } else {
-            input.value = Math.max(1, Math.round(val));
+            val = Math.max(1, Math.round(val));
+            if (!isNaN(maxPo) && val > maxPo) val = Math.round(maxPo);
+            input.value = val;
         }
     } else {
         if (isNaN(val) || val <= 0) {
-            input.value = 1;
+            input.value = !isNaN(maxPo) && maxPo < 1 ? maxPo : 1;
+        } else if (!isNaN(maxPo) && val > maxPo) {
+            input.value = maxPo;
         }
     }
     const idx = input.getAttribute('data-idx');

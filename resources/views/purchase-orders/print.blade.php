@@ -239,18 +239,6 @@
                     </td>
                     <td class="col-ket">
                         {{ $item->displayNotes() ?? '-' }}
-                        @if(!$hidePrice)
-                            @php
-                                $itemTaxed = (bool) ($item->is_ppn ?? false) && ($item->ppn_method ?? 'none') !== 'none';
-                            @endphp
-                            <div style="font-size:7.5pt; color:#475569; margin-top:2px;">
-                                @if($itemTaxed)
-                                    [PPN {{ format_quantity($item->ppn_rate) }}% {{ $item->ppn_method === 'include' ? 'Incl' : 'Excl' }}: Rp {{ number_format($item->ppn_amount ?? 0, 0, ',', '.') }}]
-                                @else
-                                    [Non-PPN: Rp 0]
-                                @endif
-                            </div>
-                        @endif
                     </td>
                 </tr>
                 @endforeach

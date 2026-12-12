@@ -85,6 +85,36 @@ class MaterialRequest extends Model
         return $this->hasMany(PurchaseOrder::class);
     }
 
+    /**
+     * Tanggal dibutuhkan efektif dari estimasi tiba PO Pengadaan yang disetujui,
+     * atau fallback ke needed_at / usage_date item paling awal.
+     */
+    public function effectiveNeededAt(): ?\Carbon\Carbon
+    {
+        $poDate = $this->purchaseOrders
+            ->whereNotIn('status', ['cancelled', 'draft'])
+            ->pluck('expected_delivery')
+            ->filter()
+            ->sort()
+            ->first();
+
+        if ($poDate) {
+            return \Carbon\Carbon::parse($poDate);
+        }
+
+        if ($this->needed_at) {
+            return \Carbon\Carbon::parse($this->needed_at);
+        }
+
+        $itemUsageDate = $this->items
+            ->pluck('usage_date')
+            ->filter()
+            ->sort()
+            ->first();
+
+        return $itemUsageDate ? \Carbon\Carbon::parse($itemUsageDate) : null;
+    }
+
     public static function generateRequestNumber(): string
     {
         return \App\Services\DocumentNumberService::generate('MR', (int) date('Y'));

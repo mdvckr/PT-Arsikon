@@ -263,7 +263,6 @@
         <!-- Rincian Material Master -->
         @php $masterItems = $materialUsage->items->filter(fn($i) => !$i->isCustom()); @endphp
         @php $customItems = $materialUsage->items->filter(fn($i) => $i->isCustom()); @endphp
-        <h4 style="color:#2563eb;margin:0 0 8px;font-size:13px;"><x-lucide-boxes /> Daftar Material (Master)</h4>
         <table class="items-table">
             <thead>
                 <tr>

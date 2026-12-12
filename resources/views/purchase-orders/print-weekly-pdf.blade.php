@@ -8,8 +8,8 @@
            DOMPDF COMPATIBLE CSS (TABLE-BASED LAYOUT)
         ═══════════════════════════════════════════════════ */
         @page {
-            size: a4 landscape;
-            margin: 8mm 10mm 10mm 10mm;
+            size: a4 portrait;
+            margin: 8mm 8mm 10mm 8mm;
         }
 
         body {
@@ -141,15 +141,15 @@
             color: #000000;
         }
 
-        .col-no      { width: 3%; text-align: center; }
+        .col-no      { width: 4%; text-align: center; }
         .col-nopo    { width: 12%; }
-        .col-tgl     { width: 7.5%; text-align: center; }
-        .col-target  { width: 7.5%; text-align: center; }
-        .col-sup     { width: 14%; }
-        .col-proyek  { width: 12%; }
-        .col-items   { width: 23%; }
-        .col-nominal { width: 11%; text-align: right; }
-        .col-status  { width: 10%; text-align: center; }
+        .col-tgl     { width: 8.5%; text-align: center; }
+        .col-target  { width: 8.5%; text-align: center; }
+        .col-sup     { width: 13%; }
+        .col-proyek  { width: 11%; }
+        .col-items   { width: 21%; }
+        .col-nominal { width: 12.5%; text-align: right; }
+        .col-status  { width: 9.5%; text-align: center; }
 
         .item-line {
             margin-bottom: 2px;
@@ -264,13 +264,6 @@
             </td>
             <td style="width: 200px; text-align: right;">
                 <div class="badge-code">FORM-PO-W{{ $weekNumber }}-{{ $yearNumber }}</div>
-                <div>
-                    @if($hidePrice)
-                        <span class="badge-sec badge-blind">LAPORAN LAPANGAN (BLIND)</span>
-                    @else
-                        <span class="badge-sec badge-official">DOKUMEN RESMI (FINANSIAL)</span>
-                    @endif
-                </div>
             </td>
         </tr>
     </table>

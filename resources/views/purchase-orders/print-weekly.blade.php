@@ -7,13 +7,13 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         /* ═══════════════════════════════════════════════════
-           RESET & PRINT BASE (A4 LANDSCAPE)
+           RESET & PRINT BASE (A4 PORTRAIT)
         ═══════════════════════════════════════════════════ */
         *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
         @page {
-            size: A4 landscape;
-            margin: 8mm 10mm 10mm 10mm;
+            size: A4 portrait;
+            margin: 8mm 8mm 10mm 8mm;
         }
 
         body {
@@ -94,9 +94,10 @@
         ═══════════════════════════════════════════════════ */
         .sheet {
             background: #ffffff;
-            width: 285mm;
+            width: 210mm;
+            max-width: calc(100% - 24px);
             margin: 60px auto 30px auto;
-            padding: 10mm 12mm;
+            padding: 10mm 8mm;
             border-radius: 4px;
             border: 1px solid #e2e8f0;
             box-shadow: 0 4px 16px rgba(0,0,0,0.06);
@@ -158,7 +159,7 @@
         }
 
         .corp-doc-col {
-            min-width: 190px;
+            min-width: 170px;
             text-align: right;
             display: flex;
             flex-direction: column;
@@ -222,8 +223,10 @@
         ═══════════════════════════════════════════════════ */
         .meta-strip {
             display: flex;
+            flex-wrap: wrap;
             justify-content: space-between;
             align-items: center;
+            gap: 4px 12px;
             background: #fffaf0;
             border: 1px solid #f5a623;
             border-radius: 4px;
@@ -254,18 +257,18 @@
             font-weight: 800;
             text-align: center;
             vertical-align: middle;
-            padding: 5px 4px;
+            padding: 4px 3px;
             border: 1px solid #f5a623;
-            font-size: 7.2pt;
+            font-size: 6.8pt;
             text-transform: uppercase;
             letter-spacing: 0.2px;
         }
 
         .po-table td {
             border: 1px solid #f5a623;
-            padding: 4px 5px;
+            padding: 4px 3px;
             vertical-align: top;
-            font-size: 7.5pt;
+            font-size: 7pt;
             font-weight: 700;
             color: #000000;
             word-wrap: break-word;
@@ -275,16 +278,16 @@
             page-break-inside: avoid;
         }
 
-        /* Kolom Widths */
-        .col-no      { width: 3%; text-align: center; }
-        .col-nopo    { width: 11%; }
-        .col-tgl     { width: 7.5%; text-align: center; }
-        .col-target  { width: 7.5%; text-align: center; }
-        .col-sup     { width: 14%; }
-        .col-proyek  { width: 12%; }
-        .col-items   { width: 23%; }
-        .col-nominal { width: 12%; text-align: right; }
-        .col-status  { width: 10%; text-align: center; }
+        /* Kolom Widths (A4 Portrait) */
+        .col-no      { width: 4%; text-align: center; }
+        .col-nopo    { width: 12%; }
+        .col-tgl     { width: 8.5%; text-align: center; }
+        .col-target  { width: 8.5%; text-align: center; }
+        .col-sup     { width: 13%; }
+        .col-proyek  { width: 11%; }
+        .col-items   { width: 21%; }
+        .col-nominal { width: 12.5%; text-align: right; }
+        .col-status  { width: 9.5%; text-align: center; }
 
         .item-row-entry {
             display: flex;
@@ -472,7 +475,7 @@
         </button>
     </div>
 
-    {{-- KERTAS CETAK (A4 LANDSCAPE) --}}
+    {{-- KERTAS CETAK (A4 PORTRAIT) --}}
     <div class="sheet">
 
         {{-- 1. KOP SURAT PT ARSIKON --}}
@@ -489,15 +492,6 @@
             </div>
             <div class="corp-doc-col">
                 <span class="doc-badge-code">FORM-PO-W{{ $weekNumber }}-{{ $yearNumber }}</span>
-                @if($hidePrice)
-                    <span class="doc-security-badge doc-security-blind">
-                        <i class="fa fa-shield-halved"></i> LAPORAN LAPANGAN (BLIND)
-                    </span>
-                @else
-                    <span class="doc-security-badge doc-security-official">
-                        <i class="fa fa-check-circle"></i> DOKUMEN RESMI (FINANSIAL)
-                    </span>
-                @endif
             </div>
         </div>
 

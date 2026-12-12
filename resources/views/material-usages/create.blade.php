@@ -429,14 +429,7 @@
                             </button>
                         </div>
 
-                        <div id="manualButtonsGroup" class="flex items-center gap-2">
-                            <button type="button" class="btn btn-sm" onclick="openAddMaterialModal()" style="height: 32px; font-size: 12px; border-radius: 6px; padding: 0 12px; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-weight: 600; display: inline-flex; align-items: center; gap: 5px;" title="Cari dan tambahkan material lain dari master data">
-                                <x-lucide-plus style="width:13px; height:13px;" /> Tambah Material Lain
-                            </button>
-                            <button type="button" class="btn btn-sm btn-light border" onclick="addCustomItemRow()" style="height: 32px; font-size: 12px; border-radius: 6px; padding: 0 10px; color: #475569; font-weight: 600; display: inline-flex; align-items: center; gap: 5px;" title="Tambah item material tidak terdaftar / custom">
-                                <x-lucide-package-plus style="width:13px; height:13px;" /> Item Custom
-                            </button>
-                        </div>
+
                         
                     </div>
 
@@ -605,8 +598,6 @@
                                         </div>
 
                                         <input type="hidden" name="items[{{ $idx }}][material_id]" id="row-{{ $idx }}-material-id" value="{{ $m['id'] }}">
-                                        <input type="hidden" name="items[{{ $idx }}][custom_item_name]" id="row-{{ $idx }}-custom-name" value="">
-                                        <input type="hidden" name="items[{{ $idx }}][custom_item_unit]" id="row-{{ $idx }}-custom-unit" value="">
                                     </td>
                                     <td style="display:none; padding: 7px 8px; text-align: center;" class="col-mr-only">
                                         -
@@ -640,7 +631,7 @@
                                 @empty
                                 <tr id="empty-stock-row">
                                     <td colspan="7" class="text-center p-4 text-muted" style="font-size: 12.5px;">
-                                        Belum ada stok material yang tercatat di gudang ini. Klik <strong>+ Tambah Material Lain</strong> atau <strong>+ Item Custom</strong> di atas untuk mencatat pengeluaran.
+                                        Belum ada stok material yang tercatat di gudang ini.
                                     </td>
                                 </tr>
                                 @endforelse
@@ -1126,7 +1117,7 @@
                 container.innerHTML = `
                     <div style="text-align:center; padding:32px 16px; color:#94a3b8;">
                         <div style="font-size:13px; font-weight:600; color:#475569;">Tidak ada material yang cocok</div>
-                        <div style="font-size:11.5px; margin-top:3px;">Coba kata kunci lain atau gunakan tombol "+ Item Custom" untuk item non-master.</div>
+                        <div style="font-size:11.5px; margin-top:3px;">Coba kata kunci lain sesuai material yang tersedia di gudang ini.</div>
                     </div>
                 `;
                 return;
@@ -1286,8 +1277,6 @@
                     </div>
 
                     <input type="hidden" name="items[${rowIndex}][material_id]" id="${rowId}-material-id" value="${m.id}">
-                    <input type="hidden" name="items[${rowIndex}][custom_item_name]" id="${rowId}-custom-name" value="">
-                    <input type="hidden" name="items[${rowIndex}][custom_item_unit]" id="${rowId}-custom-unit" value="">
                 </td>
                 <td style="display:none; padding: 7px 8px; text-align: center;" class="col-mr-only">-</td>
                 <td style="display:none; padding: 7px 8px; text-align: center;" class="col-mr-only">-</td>
@@ -1328,88 +1317,6 @@
             }, 100);
         }
 
-        function addCustomItemRow(initialName = '', initialQty = '', initialUnit = 'unit', initialNotes = '') {
-            const tbody = document.getElementById('itemsBody');
-            const emptyStockRow = document.getElementById('empty-stock-row');
-            if (emptyStockRow) emptyStockRow.remove();
-
-            const rowId = 'row-' + rowIndex;
-
-            const tr = document.createElement('tr');
-            tr.id = rowId;
-            tr.className = 'material-data-row';
-            tr.setAttribute('data-category', 'CUSTOM');
-            tr.setAttribute('data-type', 'Item Custom');
-            tr.setAttribute('data-name', initialName.toLowerCase());
-            tr.setAttribute('data-code', '');
-            tr.setAttribute('data-sku', '');
-            tr.style.borderBottom = '1px solid #f1f5f9';
-
-            tr.innerHTML = `
-                <td style="padding: 10px 14px; vertical-align: middle;">
-                    <div style="display: flex; flex-direction: column; gap: 4px;">
-                        <div style="display: flex; align-items: center; gap: 6px;">
-                            <span class="badge" style="background:#fef3c7; color:#92400e; border:1px solid #fde68a; font-size:10px; padding:2px 6px;">Non-Master</span>
-                            <input type="text" class="form-control" placeholder="Ketik nama item custom / non-master..." value="${escapeHtml(initialName)}"
-                                   style="height:32px; font-size:12.5px; font-weight:600; border-radius:5px;"
-                                   oninput="onCustomItemNameInput(this, '${rowId}')">
-                        </div>
-                        <div style="display: flex; align-items: center; gap: 6px;">
-                            <span style="font-size:11px; color:#64748b;">Satuan:</span>
-                            <input type="text" id="${rowId}-custom-unit-input" class="form-control" placeholder="Contoh: sak, btg, roll" value="${escapeHtml(initialUnit)}"
-                                   style="height: 26px; font-size: 11px; padding: 2px 6px; width: 110px; border-radius: 4px;"
-                                   oninput="onCustomUnitChange(this, '${rowId}')">
-                        </div>
-                    </div>
-
-                    <input type="hidden" name="items[${rowIndex}][material_id]" id="${rowId}-material-id" value="">
-                    <input type="hidden" name="items[${rowIndex}][custom_item_name]" id="${rowId}-custom-name" value="${escapeHtml(initialName)}">
-                    <input type="hidden" name="items[${rowIndex}][custom_item_unit]" id="${rowId}-custom-unit" value="${escapeHtml(initialUnit)}">
-                </td>
-                <td style="display:none; padding: 7px 8px; text-align: center;" class="col-mr-only">-</td>
-                <td style="display:none; padding: 7px 8px; text-align: center;" class="col-mr-only">-</td>
-                <td style="padding: 8px 8px; text-align: center;">
-                    <span class="badge" id="${rowId}-stock" style="font-size: 11px; font-weight: 600; padding: 3px 7px; border-radius: 5px; background:#fef3c7; color:#92400e; border:1px solid #fde68a;">
-                        Custom
-                    </span>
-                </td>
-                <td style="padding: 8px 8px;">
-                    <div style="display: flex; align-items: center; justify-content:center; gap: 6px;">
-                        <input type="number" name="items[${rowIndex}][quantity]" id="${rowId}-qty" class="form-control qty-input text-center"
-                               step="0.01" min="0" placeholder="0" value="${initialQty}" oninput="validateManualQty('${rowId}')"
-                               style="width: 85px;">
-                        <span class="text-muted fw-600" id="${rowId}-unit" style="font-size: 11.5px; min-width: 24px;">${escapeHtml(initialUnit)}</span>
-                    </div>
-                    <div id="${rowId}-warning" class="text-danger fw-600" style="font-size: 10px; margin-top: 3px; text-align:center; display: none;"></div>
-                </td>
-                <td style="padding: 8px 10px;">
-                    <input type="text" name="items[${rowIndex}][notes]" class="form-control" placeholder="Keterangan keperluan..." value="${escapeHtml(initialNotes)}">
-                </td>
-                <td style="padding: 8px 6px; text-align: center;">
-                    <button type="button" class="btn-clear-row" onclick="removeRow('${rowId}')" title="Hapus Baris Ini">
-                        <x-lucide-trash-2 style="width:13px; height:13px; color:#ef4444;" />
-                    </button>
-                </td>
-            `;
-
-            tbody.appendChild(tr);
-            rowIndex++;
-            updateTableSummary();
-
-            setTimeout(() => {
-                const nameInp = tr.querySelector('input[type="text"]');
-                if (nameInp) nameInp.focus();
-            }, 100);
-        }
-
-        function onCustomItemNameInput(input, rowId) {
-            const val = input.value.trim();
-            const customHidden = document.getElementById(rowId + '-custom-name');
-            if (customHidden) customHidden.value = val;
-            const tr = document.getElementById(rowId);
-            if (tr) tr.setAttribute('data-name', val.toLowerCase());
-        }
-
         function clearRowQty(rowId) {
             const qtyInput = document.getElementById(rowId + '-qty');
             if (qtyInput) {
@@ -1428,10 +1335,7 @@
             updateTableSummary();
         }
 
-        function addManualRow(preselectedId = null, qtyVal = '', isCustom = false, initialCustomName = '') {
-            if (isCustom) {
-                return addCustomItemRow(initialCustomName, qtyVal);
-            }
+        function addManualRow(preselectedId = null, qtyVal = '') {
             if (preselectedId) {
                 return addMaterialRowFromMaster(preselectedId, qtyVal);
             }
@@ -1475,8 +1379,6 @@
                 if (currentMaster && currentMaster.name.trim().toLowerCase() !== input.value.trim().toLowerCase()) {
                     // Unlink master
                     matIdInput.value = '';
-                    const customNameInput = document.getElementById(rowId + '-custom-name');
-                    if (customNameInput) customNameInput.value = input.value.trim();
                 }
             }
 
@@ -1608,15 +1510,11 @@
                     const selected = currentSuggestions[activeSuggestionIndex];
                     if (selected.type === 'master') {
                         selectMaterialSuggestion(rowId, selected.id);
-                    } else {
-                        selectAsCustomMaterial(rowId, selected.name);
                     }
                 } else if (currentSuggestions.length > 0) {
                     const first = currentSuggestions[0];
                     if (first.type === 'master') {
                         selectMaterialSuggestion(rowId, first.id);
-                    } else {
-                        selectAsCustomMaterial(rowId, first.name);
                     }
                 }
             } else if (e.key === 'Escape') {
@@ -1641,9 +1539,6 @@
 
             const nameInput = document.getElementById(rowId + '-name-input');
             const matIdInput = document.getElementById(rowId + '-material-id');
-            const customNameInput = document.getElementById(rowId + '-custom-name');
-            const customUnitInput = document.getElementById(rowId + '-custom-unit');
-            const customBadgeWrap = document.getElementById(rowId + '-custom-badge-wrap');
             const clearBtn = document.getElementById(rowId + '-clear-btn');
             const stockBadge = document.getElementById(rowId + '-stock');
             const unitLabel = document.getElementById(rowId + '-unit');
@@ -1658,9 +1553,6 @@
 
             if (nameInput) nameInput.value = m.name;
             if (matIdInput) matIdInput.value = m.id;
-            if (customNameInput) customNameInput.value = '';
-            if (customUnitInput) customUnitInput.value = '';
-            if (customBadgeWrap) customBadgeWrap.style.display = 'none';
             if (clearBtn) clearBtn.style.display = 'block';
 
             if (stockBadge) {
@@ -1684,59 +1576,9 @@
             updateTableSummary();
         }
 
-        function selectAsCustomMaterial(rowId, customName) {
-            const nameInput = document.getElementById(rowId + '-name-input');
-            const matIdInput = document.getElementById(rowId + '-material-id');
-            const customNameInput = document.getElementById(rowId + '-custom-name');
-            const customUnitInput = document.getElementById(rowId + '-custom-unit');
-            const customUnitField = document.getElementById(rowId + '-custom-unit-input');
-            const customBadgeWrap = document.getElementById(rowId + '-custom-badge-wrap');
-            const clearBtn = document.getElementById(rowId + '-clear-btn');
-            const stockBadge = document.getElementById(rowId + '-stock');
-            const unitLabel = document.getElementById(rowId + '-unit');
-            const qtyInput = document.getElementById(rowId + '-qty');
-
-            const trimmedName = customName.trim();
-            if (nameInput) nameInput.value = trimmedName;
-            if (matIdInput) matIdInput.value = '';
-            if (customNameInput) customNameInput.value = trimmedName;
-            const chosenUnit = (customUnitField ? customUnitField.value.trim() : 'unit') || 'unit';
-            if (customUnitInput) customUnitInput.value = chosenUnit;
-            if (customBadgeWrap) customBadgeWrap.style.display = 'flex';
-            if (clearBtn) clearBtn.style.display = 'block';
-
-            if (stockBadge) {
-                stockBadge.style.background = '#fef3c7';
-                stockBadge.style.color = '#92400e';
-                stockBadge.style.border = '1px solid #fde68a';
-                stockBadge.innerText = 'Custom';
-            }
-
-            if (unitLabel) unitLabel.innerText = chosenUnit;
-            if (qtyInput) {
-                qtyInput.removeAttribute('max');
-                validateManualQty(rowId);
-                setTimeout(() => {
-                    if (customUnitField && (!customUnitField.value || customUnitField.value === 'unit')) {
-                        customUnitField.focus();
-                        customUnitField.select();
-                    } else {
-                        qtyInput.focus();
-                        qtyInput.select();
-                    }
-                }, 80);
-            }
-
-            hideMaterialSuggestions();
-            updateTableSummary();
-        }
-
         function clearMaterialRowSelection(rowId) {
             const nameInput = document.getElementById(rowId + '-name-input');
             const matIdInput = document.getElementById(rowId + '-material-id');
-            const customNameInput = document.getElementById(rowId + '-custom-name');
-            const customUnitInput = document.getElementById(rowId + '-custom-unit');
-            const customBadgeWrap = document.getElementById(rowId + '-custom-badge-wrap');
             const clearBtn = document.getElementById(rowId + '-clear-btn');
             const stockBadge = document.getElementById(rowId + '-stock');
             const unitLabel = document.getElementById(rowId + '-unit');
@@ -1747,9 +1589,6 @@
                 nameInput.focus();
             }
             if (matIdInput) matIdInput.value = '';
-            if (customNameInput) customNameInput.value = '';
-            if (customUnitInput) customUnitInput.value = '';
-            if (customBadgeWrap) customBadgeWrap.style.display = 'none';
             if (clearBtn) clearBtn.style.display = 'none';
 
             if (stockBadge) {
@@ -1767,14 +1606,6 @@
 
             renderMaterialSuggestions(nameInput, rowId, '');
             updateTableSummary();
-        }
-
-        function onCustomUnitChange(input, rowId) {
-            const unitLabel = document.getElementById(rowId + '-unit');
-            const customUnitHidden = document.getElementById(rowId + '-custom-unit');
-            const val = input.value.trim() || 'unit';
-            if (unitLabel) unitLabel.innerText = val;
-            if (customUnitHidden) customUnitHidden.value = val;
         }
 
         // Global listeners for positioning and closing suggestions dropdown
@@ -2136,25 +1967,30 @@
         function validateBeforeSubmit(form) {
             // Auto-link any typed name if material_id was not explicitly clicked
             const manualRows = document.querySelectorAll('#itemsBody tr');
+            let missingMaterialId = false;
             manualRows.forEach(tr => {
                 const nameInput = tr.querySelector('.material-autocomplete-input');
                 const matIdInput = tr.querySelector('input[name*="[material_id]"]');
-                const customNameInput = tr.querySelector('input[name*="[custom_item_name]"]');
-                const customUnitInput = tr.querySelector('input[name*="[custom_item_unit]"]');
+                const qtyInput = tr.querySelector('.qty-input');
+                const qty = parseFloat(qtyInput ? qtyInput.value : 0) || 0;
 
-                if (nameInput && nameInput.value.trim()) {
+                if (nameInput && nameInput.value.trim() && matIdInput && !matIdInput.value) {
                     const typed = nameInput.value.trim();
-                    if (!matIdInput.value && !customNameInput.value) {
-                        const exactMatch = availableMaterials.find(m => m.name.trim().toLowerCase() === typed.toLowerCase());
-                        if (exactMatch) {
-                            matIdInput.value = exactMatch.id;
-                        } else {
-                            customNameInput.value = typed;
-                            if (!customUnitInput.value) customUnitInput.value = 'unit';
-                        }
+                    const exactMatch = availableMaterials.find(m => m.name.trim().toLowerCase() === typed.toLowerCase());
+                    if (exactMatch) {
+                        matIdInput.value = exactMatch.id;
                     }
                 }
+
+                if (qty > 0 && matIdInput && !matIdInput.value) {
+                    missingMaterialId = true;
+                }
             });
+
+            if (missingMaterialId) {
+                alert('Pemakaian material hanya dapat menggunakan material yang terdaftar di inventori gudang.');
+                return false;
+            }
 
             if (currentMode === 'mr') {
                 const mrSelect = document.getElementById('mrSelect');
@@ -2229,9 +2065,7 @@
                 tbody.innerHTML = '';
                 rowIndex = 0;
                 oldItems.forEach(it => {
-                    if (it.is_custom || it.custom_item_name) {
-                        addManualRow(null, it.quantity || '', true, it.custom_item_name || '');
-                    } else if (it.material_id) {
+                    if (it.material_id) {
                         addManualRow(it.material_id, it.quantity || '');
                     }
                 });

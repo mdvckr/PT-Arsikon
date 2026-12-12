@@ -91,7 +91,11 @@
                                 </label>
                                 <div class="input-icon-wrap">
                                     <x-lucide-key-round class="input-icon" />
-                                    <input type="password" id="userPassword" name="password" class="form-control with-icon" required minlength="8" placeholder="Minimal 8 karakter">
+                                    <input type="password" id="userPassword" name="password" class="form-control with-icon with-eye" required minlength="8" placeholder="Minimal 8 karakter">
+                                    <button type="button" class="password-eye-btn" onclick="toggleUserPassword('userPassword', this)" aria-label="Tampilkan password" title="Lihat / sembunyikan password">
+                                        <span class="eye-open"><x-lucide-eye class="w-4 h-4" /></span>
+                                        <span class="eye-closed" style="display:none;"><x-lucide-eye-off class="w-4 h-4" /></span>
+                                    </button>
                                 </div>
                             </div>
 
@@ -101,7 +105,11 @@
                                 </label>
                                 <div class="input-icon-wrap">
                                     <x-lucide-check-check class="input-icon" />
-                                    <input type="password" id="userPasswordConfirm" name="password_confirmation" class="form-control with-icon" required minlength="8" placeholder="Ulangi password di atas">
+                                    <input type="password" id="userPasswordConfirm" name="password_confirmation" class="form-control with-icon with-eye" required minlength="8" placeholder="Ulangi password di atas">
+                                    <button type="button" class="password-eye-btn" onclick="toggleUserPassword('userPasswordConfirm', this)" aria-label="Tampilkan konfirmasi password" title="Lihat / sembunyikan password">
+                                        <span class="eye-open"><x-lucide-eye class="w-4 h-4" /></span>
+                                        <span class="eye-closed" style="display:none;"><x-lucide-eye-off class="w-4 h-4" /></span>
+                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -289,6 +297,32 @@
 
         .input-icon-wrap .form-control.with-icon {
             padding-left: 36px;
+        }
+
+        .input-icon-wrap .form-control.with-eye {
+            padding-right: 40px;
+        }
+
+        .password-eye-btn {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: transparent;
+            border: none;
+            padding: 4px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: #94a3b8;
+            cursor: pointer;
+            border-radius: 6px;
+            transition: color 0.15s ease, background-color 0.15s ease;
+        }
+
+        .password-eye-btn:hover {
+            color: #2563eb;
+            background: rgba(37, 99, 235, 0.08);
         }
 
         .input-icon-wrap .form-control:focus + .input-icon,
@@ -507,5 +541,23 @@
             }
         }
     </style>
+    @endpush
+
+    @push('scripts')
+    <script>
+        function toggleUserPassword(inputId, btn) {
+            const input = document.getElementById(inputId);
+            if (!input || !btn) return;
+            const isPassword = input.type === 'password';
+            input.type = isPassword ? 'text' : 'password';
+            const eyeOpen = btn.querySelector('.eye-open');
+            const eyeClosed = btn.querySelector('.eye-closed');
+            if (eyeOpen && eyeClosed) {
+                eyeOpen.style.display = isPassword ? 'none' : 'inline-flex';
+                eyeClosed.style.display = isPassword ? 'inline-flex' : 'none';
+            }
+            btn.setAttribute('aria-label', isPassword ? 'Sembunyikan password' : 'Tampilkan password');
+        }
+    </script>
     @endpush
 </x-app-layout>

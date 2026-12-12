@@ -671,7 +671,7 @@ class MaterialRequestController extends Controller
         if ($request->query('format') === 'pdf') {
             @ini_set('memory_limit', '512M');
             $pdf = Pdf::loadView('material-requests.print-weekly-pdf', $viewData)
-                ->setPaper('a4', 'landscape')
+                ->setPaper('a4', 'portrait')
                 ->setOption([
                     'dpi' => 120,
                     'defaultFont' => 'Helvetica',

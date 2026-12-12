@@ -90,7 +90,7 @@ class WeeklyMaterialRequestExport implements FromCollection, WithHeadings, WithM
                 $globalIndex++;
                 $items = $mr->items;
                 $dateStr = $mr->created_at ? Carbon::parse($mr->created_at, 'Asia/Jakarta')->format('d/m/Y') : '-';
-                $neededStr = $mr->needed_at ? Carbon::parse($mr->needed_at)->format('d/m/Y') : '-';
+                $neededStr = $mr->effectiveNeededAt()?->format('d/m/Y') ?? '-';
                 $pemohon = $mr->requestedBy?->name ?? '-';
                 $sumber = $mr->fromWarehouse?->name ?? 'Pengadaan';
                 $proyek = $mr->toWarehouse?->project?->name ?? $mr->toWarehouse?->name ?? '-';

@@ -293,11 +293,11 @@ class MaterialUsageController extends Controller
             'usage_date'          => 'required|date',
             'notes'               => 'nullable|string',
             'items'                    => 'required|array|min:1',
-            'items.*.material_id'      => 'nullable|exists:materials,id',
-            'items.*.custom_item_name' => 'required_if:items.*.material_id,null|nullable|string|max:255',
-            'items.*.custom_item_unit' => 'nullable|string|max:50',
+            'items.*.material_id'      => 'required|exists:materials,id',
             'items.*.quantity'         => 'required|numeric|min:0.01',
             'items.*.notes'            => 'nullable|string|max:255',
+        ], [
+            'items.*.material_id.required' => 'Pemakaian material hanya dapat memilih material yang terdaftar di inventori gudang (tidak diperbolehkan item custom).',
         ]);
 
         $warehouse = Warehouse::findOrFail($validated['warehouse_id']);

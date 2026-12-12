@@ -265,7 +265,7 @@ class MaterialUsageTest extends TestCase
         $this->assertEquals($this->projectWarehouse->id, $usage->warehouse_id);
     }
 
-    public function test_can_record_custom_item_usage_without_material_id(): void
+    public function test_cannot_record_custom_item_usage_without_material_id(): void
     {
         $postData = [
             'warehouse_id'   => $this->projectWarehouse->id,
@@ -285,32 +285,9 @@ class MaterialUsageTest extends TestCase
         ];
 
         $response = $this->actingAs($this->adminProyek)->post(route('material-usages.store'), $postData);
-        $response->assertSessionHasNoErrors();
+        $response->assertSessionHasErrors('items.0.material_id');
 
-        $usage = MaterialUsage::where('recipient_name', 'Mandor Besi (Pak Udin)')->first();
-        $this->assertNotNull($usage);
-        $response->assertRedirect(route('material-usages.show', $usage));
-
-        $item = $usage->items()->first();
-        $this->assertNotNull($item);
-        $this->assertNull($item->material_id);
-        $this->assertEquals('Terpal Plastik Biru 4x6', $item->custom_item_name);
-        $this->assertEquals('lembar', $item->custom_item_unit);
-        $this->assertEquals(3.0, (float) $item->quantity);
-        $this->assertTrue($item->isCustom());
-        $this->assertEquals('Terpal Plastik Biru 4x6', $item->displayName());
-        $this->assertEquals('lembar', $item->displayUnit());
-
-        // Verify show page renders custom item
-        $showRes = $this->actingAs($this->adminProyek)->get(route('material-usages.show', $usage));
-        $showRes->assertOk();
-        $showRes->assertSee('Terpal Plastik Biru 4x6');
-        $showRes->assertSee('Item Custom');
-
-        // Verify print page renders custom item
-        $printRes = $this->actingAs($this->adminProyek)->get(route('material-usages.print', $usage));
-        $printRes->assertOk();
-        $printRes->assertSee('Terpal Plastik Biru 4x6');
+        $this->assertNull(MaterialUsage::where('recipient_name', 'Mandor Besi (Pak Udin)')->first());
     }
 
     public function test_material_usage_linked_to_mr_quota_prevents_excess_usage(): void

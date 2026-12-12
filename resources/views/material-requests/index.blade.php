@@ -64,10 +64,12 @@
                 </button>
             </div>
 
-            <select name="project_id" class="form-control" style="width:185px;padding:6px 10px;font-size:13px;" onchange="this.form.submit()">
-                <option value="">Semua Proyek</option>
+            <select name="project_id" class="form-control" style="width:auto;min-width:185px;max-width:260px;padding:6px 10px;font-size:13px;" onchange="this.form.submit()">
+                @if($projects->count() !== 1)
+                    <option value="">Semua Proyek</option>
+                @endif
                 @foreach($projects as $proj)
-                    <option value="{{ $proj->id }}" {{ request('project_id') == $proj->id ? 'selected' : '' }}>
+                    <option value="{{ $proj->id }}" {{ ($projects->count() === 1 || request('project_id') == $proj->id) ? 'selected' : '' }}>
                         {{ $proj->name }}
                     </option>
                 @endforeach
@@ -85,7 +87,7 @@
 
             <input type="date" name="date" value="{{ request('date') }}" class="form-control" style="width:155px;padding:6px 10px;font-size:13px;" title="Filter Tanggal Tertentu" onchange="this.form.submit()">
 
-            @if(request('date') || request('status') || request('search') || request('project_id') || request('overdue'))
+            @if(request('date') || request('status') || request('search') || ($projects->count() > 1 && request('project_id')) || request('overdue'))
                 <a href="{{ route('material-requests.index') }}" class="btn btn-light btn-sm" title="Reset Filter">
                     <x-lucide-x class="me-1" /> Reset
                 </a>
@@ -332,9 +334,11 @@
                     <div>
                         <label class="form-label" style="font-weight:600;font-size:13px;color:#334155;margin-bottom:6px;display:block;">Filter Proyek</label>
                         <select name="project_id" class="form-control" style="width:100%;padding:8px 12px;font-size:13px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;">
-                            <option value="">Semua Proyek</option>
+                            @if($projects->count() !== 1)
+                                <option value="">Semua Proyek</option>
+                            @endif
                             @foreach($projects as $p)
-                                <option value="{{ $p->id }}" {{ request('project_id') == $p->id ? 'selected' : '' }}>{{ $p->name }}</option>
+                                <option value="{{ $p->id }}" {{ ($projects->count() === 1 || request('project_id') == $p->id) ? 'selected' : '' }}>{{ $p->name }}</option>
                             @endforeach
                         </select>
                     </div>
