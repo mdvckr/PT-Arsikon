@@ -908,13 +908,23 @@
                 </div>
             </div>
 
+            @php
+                $showItemCode = auth()->user()?->hasAnyRole([
+                    'Owner',
+                    'Admin Pusat',
+                    'Admin Logistik Pusat',
+                    'Admin Logistik Proyek',
+                    'Admin Pengadaan',
+                ]) ?? false;
+            @endphp
+
             <div style="overflow-x:auto;">
                 <table class="dossier-data-table">
                     <thead>
                         <tr>
                             <th style="width:44px;text-align:center;">#</th>
-                            <th style="min-width:240px;">Material &amp; Spesifikasi</th>
-                            <th style="min-width:130px;">Kategori</th>
+                            <th style="min-width:210px;">Nama Barang</th>
+                            <th style="min-width:160px;">Spesifikasi</th>
                             <th style="text-align:right;width:100px;">Diminta</th>
                             <th style="text-align:right;width:100px;">Disetujui</th>
                             <th style="text-align:center;width:80px;">Satuan</th>
@@ -932,6 +942,9 @@
                             $received = (float) $item->qty_received;
                             $unit = $item->displayUnit();
                             $isCustom = $item->isCustom();
+                            $itemType = $item->custom_item_type ?: $item->material?->type;
+                            $itemName = $item->displayName();
+                            $showType = $itemType && strcasecmp(trim($itemType), trim($itemName)) !== 0;
                         @endphp
                         <tr>
                             <td style="text-align:center;font-weight:700;color:#94a3b8;font-size:11.5px;">
@@ -939,33 +952,26 @@
                             </td>
                             <td>
                                 <div style="font-size:13.5px;font-weight:800;color:#0f172a;line-height:1.35;">
-                                    {{ $item->displayName() }}
+                                    {{ $itemName }}
                                 </div>
-                                @if(!$isCustom || $item->specification)
+                                @if(($showItemCode && !$isCustom) || $showType)
                                     <div style="font-size:11.5px;color:#64748b;margin-top:2px;">
-                                        @if(!$isCustom)
+                                        @if($showItemCode && !$isCustom)
                                             <span style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace;">SKU: {{ $item->material?->sku ?? '-' }}</span>
                                             @if($item->material?->code)
                                                 &bull; Kode: {{ $item->material->code }}
                                             @endif
                                         @endif
-                                        @if($item->specification)
-                                            <div style="color:#334155;margin-top:2px;font-weight:500;">
-                                                <x-lucide-info class="me-1 text-slate-400" />{{ $item->specification }}
+                                        @if($showType)
+                                            <div style="color:#475569;margin-top:2px;">
+                                                Tipe: {{ $itemType }}
                                             </div>
                                         @endif
                                     </div>
                                 @endif
                             </td>
-                            <td>
-                                <span class="badge" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;font-size:11px;padding:3px 9px;border-radius:6px;font-weight:700;">
-                                    {{ $item->displayCategoryName() }}
-                                </span>
-                                @if($item->custom_item_type || $item->material?->type)
-                                    <div style="font-size:11px;color:#64748b;margin-top:3px;">
-                                        {{ $item->custom_item_type ?: $item->material?->type }}
-                                    </div>
-                                @endif
+                            <td style="font-size:12.5px;color:#334155;font-weight:500;">
+                                {{ $item->specification ?: '—' }}
                             </td>
                             <td style="text-align:right;font-weight:800;color:#0f172a;font-size:13.5px;">
                                 {{ format_quantity($item->qty_requested) }}

@@ -96,7 +96,7 @@ class RolePermissionDefinitions {
         'Site Manager' => [
             'view daily logs',
             'view goods receipts', 'create goods receipts',
-            'view material requests', 'create material requests', 'approve material requests',
+            'view material requests', 'create material requests',
             'view inventory',
             'view materials',
             'view tools',
@@ -106,7 +106,7 @@ class RolePermissionDefinitions {
         'Project Manager' => [
             'view daily logs',
             'view goods receipts', 'create goods receipts',
-            'view material requests', 'create material requests', 'approve material requests',
+            'view material requests', 'create material requests',
             'view inventory',
             'view materials',
             'view tools',

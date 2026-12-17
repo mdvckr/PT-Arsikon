@@ -1798,4 +1798,129 @@ class PurchaseOrderController extends Controller
 
         return response()->file(\Illuminate\Support\Facades\Storage::disk('private')->path($purchaseOrder->attachment_path));
     }
+
+    /**
+     * Melunasi atau memperbarui status pembayaran PO ke supplier langsung dari halaman detail PO.
+     */
+    public function settlePayment(Request $request, PurchaseOrder $purchaseOrder)
+    {
+        $user = auth()->user();
+        if (!$user || $user->hasRole('Owner') || $user->hasAnyRole(['Admin Pengadaan Proyek'])) {
+            abort(403, 'Akses ditolak: Anda tidak memiliki wewenang melunasi pembayaran Purchase Order.');
+        }
+
+        if (!($user->can('approve purchase orders') || $user->can('edit purchase orders') || $user->hasAnyRole(['Admin Pusat', 'Admin', 'admin_pusat', 'Admin Pengadaan']))) {
+            abort(403, 'Anda tidak memiliki hak akses untuk melunasi pembayaran PO.');
+        }
+
+        if ($purchaseOrder->status === 'cancelled') {
+            return back()->with('error', 'Purchase Order yang sudah dibatalkan tidak dapat dilunasi.');
+        }
+
+        if ($purchaseOrder->payment_condition === 'paid') {
+            return back()->with('error', 'Purchase Order ini sudah berstatus Lunas.');
+        }
+
+        $validated = $request->validate([
+            'settlement_type'  => 'required|in:full,dp',
+            'amount'           => 'required_if:settlement_type,dp|nullable|numeric|min:1',
+            'payment_date'     => 'required|date',
+            'payment_method'   => 'required|string|max:50',
+            'reference_number' => 'nullable|string|max:100',
+            'notes'            => 'nullable|string|max:500',
+            'attachment'       => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'mimetypes:image/jpeg,image/png,image/webp,application/pdf', 'max:10240', new \App\Rules\NoExecutableCode()],
+        ]);
+
+        $newAttachmentPath = null;
+        if ($request->hasFile('attachment')) {
+            \App\Services\SecureUploadService::validateSafeFile($request->file('attachment'), 'attachment');
+            $newAttachmentPath = \App\Services\SecureUploadService::processAndStore($request->file('attachment'), 'purchase_orders', 'private');
+        }
+
+        try {
+            $result = \Illuminate\Support\Facades\DB::transaction(function () use ($purchaseOrder, $validated, $newAttachmentPath, $user) {
+                $po = PurchaseOrder::where('id', $purchaseOrder->id)->lockForUpdate()->firstOrFail();
+
+                if ($po->status === 'cancelled') {
+                    throw new \DomainException('Purchase Order yang sudah dibatalkan tidak dapat dilunasi.');
+                }
+                if ($po->payment_condition === 'paid') {
+                    throw new \DomainException('Purchase Order ini sudah berstatus Lunas.');
+                }
+
+                $totalAmount = (float) $po->total_amount;
+                $alreadyPaid = max((float) ($po->dp_amount ?? 0), (float) ($po->paid_amount ?? 0));
+                $remaining   = max(0.0, $totalAmount - $alreadyPaid);
+
+                if ($validated['settlement_type'] === 'full') {
+                    $paidNow = $remaining;
+                    $newPaidTotal = $totalAmount;
+                    $newCondition = 'paid';
+                    $newDpAmount = (float) ($po->dp_amount ?? 0);
+                } else {
+                    $paidNow = (float) ($validated['amount'] ?? 0);
+                    if ($remaining > 0 && $paidNow > ($remaining + 0.01)) {
+                        $formattedRem = number_format($remaining, 0, ',', '.');
+                        throw new \DomainException("Nominal pembayaran melebihi sisa tagihan PO (Maksimal: Rp {$formattedRem}).");
+                    }
+                    $newPaidTotal = $alreadyPaid + $paidNow;
+                    if ($totalAmount > 0 && $newPaidTotal >= ($totalAmount - 0.01)) {
+                        $newCondition = 'paid';
+                        $newPaidTotal = $totalAmount;
+                        $newDpAmount = (float) ($po->dp_amount ?? 0);
+                    } else {
+                        $newCondition = 'dp';
+                        $newDpAmount = $newPaidTotal;
+                    }
+                }
+
+                $methodLabel = match ($validated['payment_method']) {
+                    'transfer_bank' => 'Transfer Bank',
+                    'tunai' => 'Tunai / Kas',
+                    'cek_giro' => 'Cek / Giro',
+                    default => ucfirst(str_replace('_', ' ', $validated['payment_method'])),
+                };
+
+                $logParts = [
+                    '[' . ($newCondition === 'paid' ? 'Pelunasan PO' : 'Pembayaran DP PO') . ' ' . \Carbon\Carbon::parse($validated['payment_date'])->format('d/m/Y') . ']',
+                    'Nominal: Rp ' . number_format($paidNow, 0, ',', '.'),
+                    'Metode: ' . $methodLabel,
+                    !empty($validated['reference_number']) ? 'Ref: ' . $validated['reference_number'] : null,
+                    !empty($validated['notes']) ? 'Ket: ' . $validated['notes'] : null,
+                    'Oleh: ' . $user->name,
+                ];
+                $logLine = implode(' | ', array_filter($logParts));
+                $updatedNotes = trim(($po->notes ? $po->notes . "\n" : '') . $logLine);
+
+                $updateFields = [
+                    'payment_condition' => $newCondition,
+                    'dp_amount'         => $newDpAmount,
+                    'paid_amount'       => $newPaidTotal,
+                    'notes'             => $updatedNotes,
+                ];
+
+                if ($newAttachmentPath) {
+                    if ($po->attachment_path && \Illuminate\Support\Facades\Storage::disk('private')->exists($po->attachment_path)) {
+                        \Illuminate\Support\Facades\Storage::disk('private')->delete($po->attachment_path);
+                    }
+                    $updateFields['attachment_path'] = $newAttachmentPath;
+                }
+
+                $po->update($updateFields);
+
+                return [
+                    'condition' => $newCondition,
+                    'paid_now'  => $paidNow,
+                ];
+            });
+
+            $msg = $result['condition'] === 'paid'
+                ? "Purchase Order #{$purchaseOrder->po_number} berhasil dilunasi (Status: Lunas)."
+                : "Pembayaran sebagian/DP untuk PO #{$purchaseOrder->po_number} sebesar Rp " . number_format($result['paid_now'], 0, ',', '.') . " berhasil dicatat.";
+
+            return redirect()->route('purchase-orders.show', $purchaseOrder)->with('success', $msg);
+        } catch (\DomainException $e) {
+            return back()->with('error', $e->getMessage())->withInput();
+        }
+    }
 }

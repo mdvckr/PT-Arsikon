@@ -200,13 +200,6 @@
                                     </td>
                                     <td>
                                         <strong>{{ $po->display_supplier_name }}</strong>
-                                        @if($po->isManualSupplier())
-                                            <div class="mt-1">
-                                                <span class="badge" style="background:#fef3c7;color:#92400e;font-size:9.5px;padding:1px 5px;font-weight:500;">
-                                                    Vendor Bebas
-                                                </span>
-                                            </div>
-                                        @endif
                                     </td>
                                     <td>
                                         <div class="space-y-1">
@@ -237,17 +230,25 @@
                                             <strong class="text-primary" style="font-size:13px;">
                                                 Rp {{ number_format($po->total_amount, 0, ',', '.') }}
                                             </strong>
-                                            @if($po->hasTaxableItems())
-                                                <div class="text-muted" style="font-size:10.5px;">
-                                                    PPN {{ $po->ppn_rate_summary_label }} (Rp {{ number_format($po->ppn_amount ?? 0, 0, ',', '.') }})
-                                                </div>
-                                            @endif
                                             @php
                                                 $totalNota = $po->receipts ? $po->receipts->sum('total_amount') : 0;
+                                                $poPaidVal = max((float) ($po->dp_amount ?? 0), (float) ($po->paid_amount ?? 0));
+                                                $poRemainVal = max(0, (float) $po->total_amount - $poPaidVal);
                                             @endphp
                                             @if($totalNota > 0)
                                                 <div class="text-success text-xs font-medium">
                                                     Nota: Rp {{ number_format($totalNota, 0, ',', '.') }}
+                                                </div>
+                                            @endif
+                                            @if($po->status !== 'cancelled' && (float) $po->total_amount > 0)
+                                                <div style="margin-top:2px; font-size:11px; font-weight:600;">
+                                                    @if($po->payment_condition === 'paid')
+                                                        <span style="color:#15803d;">Lunas</span>
+                                                    @elseif($po->payment_condition === 'dp' && $poRemainVal > 0)
+                                                        <span style="color:#d97706;">Kurang: Rp {{ number_format($poRemainVal, 0, ',', '.') }}</span>
+                                                    @else
+                                                        <span style="color:#b91c1c;">Belum Dibayar</span>
+                                                    @endif
                                                 </div>
                                             @endif
                                         @else

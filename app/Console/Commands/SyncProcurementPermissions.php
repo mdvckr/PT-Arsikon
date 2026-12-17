@@ -173,7 +173,7 @@ class SyncProcurementPermissions extends Command
             'projects.manage',
         ];
         $teknisManagerPermissions = [
-            'view material requests', 'create material requests', 'approve material requests',
+            'view material requests', 'create material requests',
             'view inventory',
             'view reports',
             'view materials',

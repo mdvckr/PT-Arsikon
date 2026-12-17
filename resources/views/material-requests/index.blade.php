@@ -168,7 +168,7 @@
                                     <th style="width:4%;">#</th>
                                     <th style="width:16%;">No. PO Lapangan</th>
                                     <th style="width:14%;">Pemohon / ACC</th>
-                                    <th style="width:19%;">Sumber → Proyek</th>
+                                    <th style="width:19%;">Proyek</th>
                                     <th style="width:23%;">Rincian Barang</th>
                                     <th style="width:10%;">Tgl Dibutuhkan</th>
                                     <th style="width:10%;text-align:center;">Status</th>
@@ -199,17 +199,9 @@
                                         </div>
                                     </td>
                                     <td>
-                                        <div style="font-size:11.5px;color:#334155;">{{ $req->fromWarehouse?->name ?? 'Pengadaan' }}</div>
-                                        @if($req->toWarehouse)
-                                            <div class="text-muted" style="font-size:10.5px;">→ {{ $req->toWarehouse->display_name }}</div>
-                                            @if($req->toWarehouse->project)
-                                                <div style="margin-top:2px;">
-                                                    <span class="badge" style="background:#fff7ed;color:#c2410c;border:1px solid #fed7aa;font-size:10px;padding:1px 6px;border-radius:4px;display:inline-block;font-weight:600;">
-                                                        🏢 {{ $req->toWarehouse->project->name }}
-                                                    </span>
-                                                </div>
-                                            @endif
-                                        @endif
+                                        <div class="font-semibold" style="color:#0f172a;font-size:12px;">
+                                            {{ $req->toWarehouse?->project?->name ?? ($req->toWarehouse?->name ?? '-') }}
+                                        </div>
                                     </td>
                                     <td>
                                         <div class="space-y-1">

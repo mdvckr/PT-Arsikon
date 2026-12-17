@@ -3,6 +3,17 @@
 
     @php
         $canViewPrice = $userCanViewPrice ?? (auth()->user() ? auth()->user()->canViewPoPrice() : false);
+        $canSettlePo = auth()->user()
+            && !auth()->user()->hasRole('Owner')
+            && !auth()->user()->hasAnyRole(['Admin Pengadaan Proyek'])
+            && (
+                auth()->user()->can('approve purchase orders')
+                || auth()->user()->can('edit purchase orders')
+                || auth()->user()->hasAnyRole(['Admin Pusat', 'Admin', 'admin_pusat', 'Admin Pengadaan'])
+            );
+        $poTotalVal   = (float) $purchaseOrder->total_amount;
+        $poAlreadyVal = max((float) ($purchaseOrder->dp_amount ?? 0), (float) ($purchaseOrder->paid_amount ?? 0));
+        $poRemainVal  = max(0, $poTotalVal - $poAlreadyVal);
     @endphp
 
     <div class="flex justify-between items-center mb-4">
@@ -13,11 +24,7 @@
             <h2 style="font-size:20px;font-weight:700;color:#0f172a;margin-top:4px;">
                 Purchase Order {{ $purchaseOrder->po_number }}
             </h2>
-            <p class="text-muted" style="font-size:13px;">Supplier: <strong>{{ $purchaseOrder->display_supplier_name }}</strong>
-                @if($purchaseOrder->isManualSupplier())
-                    <span class="badge" style="background:#fef3c7;color:#92400e;font-size:10.5px;font-weight:500;margin-left:4px;">Vendor Bebas / Manual</span>
-                @endif
-            </p>
+            <p class="text-muted" style="font-size:13px;">Supplier: <strong>{{ $purchaseOrder->display_supplier_name }}</strong></p>
         </div>
 
         <div class="flex gap-2 items-center flex-wrap">
@@ -123,6 +130,27 @@
     @if(session('success'))
         <div class="alert alert-success mb-4" style="background:#ecfdf5;border:1px solid #10b981;color:#065f46;padding:12px 16px;border-radius:8px;">
             <x-lucide-circle-check class="me-2" />{{ session('success') }}
+        </div>
+    @endif
+
+    @if($canViewPrice && $purchaseOrder->status !== 'cancelled' && $purchaseOrder->payment_condition !== 'paid' && $poRemainVal > 0)
+        <div class="mb-4" style="background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+            <div style="display:flex; align-items:center; gap:10px; color:#92400e; font-size:13px;">
+                <x-lucide-triangle-alert style="width:18px; height:18px; color:#d97706; flex-shrink:0;" />
+                <div>
+                    <strong>Peringatan Pembayaran:</strong>
+                    @if($purchaseOrder->payment_condition === 'dp')
+                        PO ini baru dibayar sebagian (DP: <strong>Rp {{ number_format($poAlreadyVal, 0, ',', '.') }}</strong>). Sisa tagihan yang harus dilunasi: <strong>Rp {{ number_format($poRemainVal, 0, ',', '.') }}</strong>.
+                    @else
+                        PO ini berstatus <strong>Belum Dibayar</strong> dengan total tagihan <strong>Rp {{ number_format($poRemainVal, 0, ',', '.') }}</strong>.
+                    @endif
+                </div>
+            </div>
+            @if($canSettlePo)
+                <button type="button" onclick="document.getElementById('poSettleModal').style.display='flex'" class="btn btn-sm" style="background:#d97706; color:#fff; border:none; font-size:12px; font-weight:600; padding:6px 12px; border-radius:6px; white-space:nowrap;">
+                    Lunasi Sekarang
+                </button>
+            @endif
         </div>
     @endif
 
@@ -289,17 +317,29 @@
                 </p>
             </div>
             <div>
-                @if($hasPayableProof && $poPayableRemaining > 0)
-                    <a href="{{ route('payments.create', ['po_id' => $purchaseOrder->id]) }}" class="btn btn-primary" style="font-size:12.5px; font-weight:700; padding:7px 14px; border-radius:6px;">
-                        <x-lucide-credit-card class="me-1" /> Ajukan Pembayaran
-                    </a>
-                @elseif(! $hasPayableProof)
-                    <span class="badge" style="background:#f1f5f9; color:#64748b; font-size:11.5px; padding:6px 10px; border:1px solid #cbd5e1;">
-                        <x-lucide-clock class="me-1" /> Belum ada Bukti GR / Nota Pembelian
+                @php
+                    $canSettlePo = auth()->user()
+                        && !auth()->user()->hasRole('Owner')
+                        && !auth()->user()->hasAnyRole(['Admin Pengadaan Proyek'])
+                        && (
+                            auth()->user()->can('approve purchase orders')
+                            || auth()->user()->can('edit purchase orders')
+                            || auth()->user()->hasAnyRole(['Admin Pusat', 'Admin', 'admin_pusat', 'Admin Pengadaan'])
+                        );
+                    $poSupplierDebt = (float) $purchaseOrder->supplier_debt_amount;
+                @endphp
+
+                @if($purchaseOrder->payment_condition === 'paid')
+                    <span class="badge" style="background:#dcfce7; color:#15803d; font-size:11.5px; padding:6px 12px; border:1px solid #bbf7d0;">
+                        <x-lucide-check-check class="me-1" /> Status Pembayaran: Lunas
                     </span>
+                @elseif($purchaseOrder->status !== 'cancelled' && $canSettlePo)
+                    <button type="button" onclick="document.getElementById('poSettleModal').style.display='flex'" class="btn btn-primary" style="font-size:12.5px; font-weight:700; padding:7px 14px; border-radius:6px;">
+                        <x-lucide-credit-card class="me-1" /> Lunasi Pembayaran
+                    </button>
                 @else
-                    <span class="badge" style="background:#dcfce7; color:#15803d; font-size:11.5px; padding:6px 10px; border:1px solid #bbf7d0;">
-                        <x-lucide-check-check class="me-1" /> Nilai Tagihan Lunas / Penuh Diajukan
+                    <span class="badge badge-{{ $purchaseOrder->payment_condition_color }}" style="font-size:11.5px; padding:6px 12px;">
+                        {{ $purchaseOrder->payment_condition_label }}
                     </span>
                 @endif
             </div>
@@ -803,5 +843,142 @@
             </table>
         </div>
     </div>
+
+    {{-- MODAL PELUNASAN PEMBAYARAN PO KE SUPPLIER --}}
+    @if($purchaseOrder->status !== 'cancelled' && $purchaseOrder->payment_condition !== 'paid' && ($canSettlePo ?? false))
+        @php
+            $poTotalVal   = (float) $purchaseOrder->total_amount;
+            $poAlreadyVal = max((float) ($purchaseOrder->dp_amount ?? 0), (float) ($purchaseOrder->paid_amount ?? 0));
+            $poRemainVal  = max(0, $poTotalVal - $poAlreadyVal);
+        @endphp
+        <div id="poSettleModal"
+             onclick="if(event.target===this) this.style.display='none'"
+             style="display:{{ $errors->any() ? 'flex' : 'none' }}; position:fixed; inset:0; z-index:1050; background:rgba(15,23,42,0.5); align-items:center; justify-content:center; padding:16px; overflow-y:auto;">
+            <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; width:100%; max-width:520px; box-shadow:0 20px 25px -5px rgba(0,0,0,0.1); overflow:hidden;">
+                <div style="padding:16px 20px; border-bottom:1px solid #e2e8f0; display:flex; align-items:center; justify-content:space-between; background:#f8fafc;">
+                    <div>
+                        <h4 style="margin:0; font-size:15px; font-weight:700; color:#0f172a;">Lunasi Pembayaran Purchase Order</h4>
+                        <div style="font-size:12px; color:#64748b; margin-top:2px;">
+                            {{ $purchaseOrder->po_number }} &bull; {{ $purchaseOrder->supplier?->name ?? ($purchaseOrder->supplier_name ?? 'Supplier') }}
+                        </div>
+                    </div>
+                    <button type="button" onclick="document.getElementById('poSettleModal').style.display='none'" style="background:none; border:none; color:#64748b; cursor:pointer; padding:4px;">
+                        <x-lucide-x style="width:18px; height:18px;" />
+                    </button>
+                </div>
+
+                <form method="POST" action="{{ route('purchase-orders.settle-payment', $purchaseOrder) }}" enctype="multipart/form-data" style="padding:20px;">
+                    @csrf
+
+                    <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px; margin-bottom:14px; text-align:center;">
+                        <div>
+                            <div style="font-size:10px; font-weight:700; color:#64748b; text-transform:uppercase;">Total PO</div>
+                            <div style="font-size:13px; font-weight:700; color:#0f172a;">Rp {{ number_format($poTotalVal, 0, ',', '.') }}</div>
+                        </div>
+                        <div>
+                            <div style="font-size:10px; font-weight:700; color:#64748b; text-transform:uppercase;">DP / Dibayar</div>
+                            <div style="font-size:13px; font-weight:700; color:#0369a1;">Rp {{ number_format($poAlreadyVal, 0, ',', '.') }}</div>
+                        </div>
+                        <div>
+                            <div style="font-size:10px; font-weight:700; color:#64748b; text-transform:uppercase;">Sisa Tagihan</div>
+                            <div style="font-size:13px; font-weight:700; color:#b45309;">Rp {{ number_format($poRemainVal, 0, ',', '.') }}</div>
+                        </div>
+                    </div>
+
+                    @if($errors->any())
+                        <div style="background:#fef2f2; border:1px solid #fecaca; color:#991b1b; padding:10px 12px; border-radius:8px; font-size:12px; margin-bottom:14px;">
+                            @foreach($errors->all() as $err)
+                                <div>{{ $err }}</div>
+                            @endforeach
+                        </div>
+                    @endif
+
+                    <div style="margin-bottom:12px;">
+                        <label class="form-label" style="font-size:12px; font-weight:600; color:#334155; display:block; margin-bottom:4px;">
+                            Jenis Pelunasan <span style="color:#dc2626;">*</span>
+                        </label>
+                        <select name="settlement_type" id="poSettlementType"
+                                onchange="const wrap=document.getElementById('poPartialAmountWrap'); const inp=document.getElementById('poPartialAmountInput'); if(this.value==='dp'){wrap.style.display='block'; inp.required=true;}else{wrap.style.display='none'; inp.required=false;}"
+                                class="form-control" style="width:100%; font-size:13px; padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px;">
+                            <option value="full" {{ old('settlement_type', 'full') === 'full' ? 'selected' : '' }}>Lunasi Penuh (Status menjadi Lunas)</option>
+                            <option value="dp" {{ old('settlement_type') === 'dp' ? 'selected' : '' }}>Bayar Sebagian / Tambah DP</option>
+                        </select>
+                    </div>
+
+                    <div id="poPartialAmountWrap" style="display:{{ old('settlement_type') === 'dp' ? 'block' : 'none' }}; margin-bottom:12px;">
+                        <label class="form-label" style="font-size:12px; font-weight:600; color:#334155; display:block; margin-bottom:4px;">
+                            Nominal Pembayaran (Rp) <span style="color:#dc2626;">*</span>
+                        </label>
+                        <input type="number" name="amount" id="poPartialAmountInput" step="1" min="1" max="{{ max(1, $poRemainVal) }}"
+                               value="{{ old('amount') }}"
+                               placeholder="Masukkan nominal yang dibayarkan..."
+                               class="form-control"
+                               style="width:100%; font-size:13px; padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px;">
+                    </div>
+
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+                        <div>
+                            <label class="form-label" style="font-size:12px; font-weight:600; color:#334155; display:block; margin-bottom:4px;">
+                                Tanggal Pelunasan <span style="color:#dc2626;">*</span>
+                            </label>
+                            <input type="date" name="payment_date"
+                                   value="{{ old('payment_date', now('Asia/Jakarta')->format('Y-m-d')) }}"
+                                   class="form-control" required
+                                   style="width:100%; font-size:13px; padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px;">
+                        </div>
+
+                        <div>
+                            <label class="form-label" style="font-size:12px; font-weight:600; color:#334155; display:block; margin-bottom:4px;">
+                                Metode Pembayaran <span style="color:#dc2626;">*</span>
+                            </label>
+                            <select name="payment_method" class="form-control" required style="width:100%; font-size:13px; padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px;">
+                                <option value="transfer_bank" {{ old('payment_method') === 'transfer_bank' ? 'selected' : '' }}>Transfer Bank</option>
+                                <option value="tunai" {{ old('payment_method') === 'tunai' ? 'selected' : '' }}>Tunai / Kas</option>
+                                <option value="cek_giro" {{ old('payment_method') === 'cek_giro' ? 'selected' : '' }}>Cek / Giro</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div style="margin-bottom:12px;">
+                        <label class="form-label" style="font-size:12px; font-weight:600; color:#334155; display:block; margin-bottom:4px;">
+                            No. Referensi / Faktur Supplier
+                        </label>
+                        <input type="text" name="reference_number" value="{{ old('reference_number') }}"
+                               placeholder="Opsional, misal INV-2026-001"
+                               class="form-control"
+                               style="width:100%; font-size:13px; padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px;">
+                    </div>
+
+                    <div style="margin-bottom:12px;">
+                        <label class="form-label" style="font-size:12px; font-weight:600; color:#334155; display:block; margin-bottom:4px;">
+                            Upload Bukti Transfer / Faktur (Opsional)
+                        </label>
+                        <input type="file" name="attachment" accept=".jpg,.jpeg,.png,.webp,.pdf"
+                               class="form-control"
+                               style="width:100%; font-size:12px; padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px;">
+                        <small style="font-size:11px; color:#64748b;">Format: JPG, PNG, WEBP, atau PDF (maks. 10 MB).</small>
+                    </div>
+
+                    <div style="margin-bottom:16px;">
+                        <label class="form-label" style="font-size:12px; font-weight:600; color:#334155; display:block; margin-bottom:4px;">
+                            Catatan Pelunasan
+                        </label>
+                        <textarea name="notes" rows="2" class="form-control"
+                                  placeholder="Catatan pelunasan pembayaran ke supplier..."
+                                  style="width:100%; font-size:13px; padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px;">{{ old('notes') }}</textarea>
+                    </div>
+
+                    <div style="display:flex; justify-content:flex-end; gap:8px; padding-top:12px; border-top:1px solid #e2e8f0;">
+                        <button type="button" onclick="document.getElementById('poSettleModal').style.display='none'" class="btn btn-light border" style="font-size:12.5px; padding:7px 14px; border-radius:6px;">
+                            Batal
+                        </button>
+                        <button type="submit" class="btn btn-primary" style="font-size:12.5px; font-weight:600; padding:7px 16px; border-radius:6px;">
+                            <x-lucide-check-circle class="me-1" /> Simpan Pelunasan
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endif
 
 </x-app-layout>

@@ -3,131 +3,185 @@
 
     @push('styles')
     <style>
-        .filter-form-grid {
-            display: flex;
+        .usage-filter-bar {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 14px 16px;
+        }
+
+        .usage-filter-grid {
+            display: grid;
+            grid-template-columns: 1.6fr 1.1fr 0.85fr 0.85fr auto;
             gap: 10px;
+            align-items: end;
+        }
+
+        .usage-filter-grid .form-label {
+            display: block;
+            font-size: 11px;
+            font-weight: 600;
+            color: #475569;
+            margin-bottom: 4px;
+        }
+
+        .usage-filter-grid .form-control {
+            height: 36px;
+            padding: 6px 10px;
+            font-size: 12.5px;
+            border: 1px solid #cbd5e1;
+            border-radius: 7px;
+            background: #ffffff;
+            color: #0f172a;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .usage-filter-grid .form-control:focus {
+            border-color: #0f172a;
+            outline: none;
+        }
+
+        .usage-week-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .usage-week-header {
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            cursor: pointer;
+            user-select: none;
             flex-wrap: wrap;
-            align-items: flex-end;
         }
 
-        .filter-form-grid .filter-col {
-            flex: 1;
-            min-width: 160px;
+        .usage-week-header:hover {
+            background: #f1f5f9;
         }
 
-        .filter-form-grid .form-control {
-            height: 36px !important;
-            padding: 6px 10px !important;
-            font-size: 12px !important;
-            line-height: 1.4 !important;
-            border: 1px solid #cbd5e1 !important;
-            border-radius: 6px !important;
-            box-sizing: border-box !important;
-            background-color: #ffffff !important;
-            color: #0f172a !important;
+        .usage-day-bar {
+            padding: 10px 16px;
+            background: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 12px;
         }
 
-        .filter-form-grid .form-control:focus {
-            border-color: #2563eb !important;
-            box-shadow: 0 0 0 2px rgba(37,99,235,0.15) !important;
-            outline: none !important;
-        }
-
-        .filter-form-grid .btn {
-            height: 36px !important;
-            padding: 0 14px !important;
-            display: inline-flex !important;
-            align-items: center !important;
-            justify-content: center !important;
-            border-radius: 6px !important;
-            font-size: 12px !important;
-            font-weight: 600 !important;
-            box-sizing: border-box !important;
+        .usage-table {
+            width: 100%;
+            border-collapse: collapse;
         }
 
         .usage-table th {
-            padding: 8px 12px !important;
-            font-size: 11px !important;
-            font-weight: 700 !important;
-            text-transform: uppercase !important;
-            letter-spacing: 0.4px !important;
-            color: #64748b !important;
-            background: #f8fafc !important;
-            border-bottom: 1px solid #e2e8f0 !important;
-            white-space: nowrap !important;
+            padding: 9px 14px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #64748b;
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+            white-space: nowrap;
+            text-align: left;
         }
 
         .usage-table td {
-            padding: 8px 12px !important;
-            vertical-align: middle !important;
+            padding: 11px 14px;
+            vertical-align: middle;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 12.5px;
+            color: #0f172a;
         }
 
-        .nowrap {
-            white-space: nowrap !important;
+        .usage-table tbody tr.usage-main-row:hover {
+            background: #f8fafc;
+        }
+
+        .usage-drawer-row td {
+            background: #f8fafc;
+            padding: 10px 16px 12px 40px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        @media (max-width: 1024px) {
+            .usage-filter-grid {
+                grid-template-columns: 1fr 1fr;
+            }
         }
 
         @media (max-width: 640px) {
-            .page-header-flex {
+            .usage-filter-grid {
+                grid-template-columns: 1fr;
+            }
+            .usage-page-header {
                 flex-direction: column;
                 align-items: flex-start !important;
                 gap: 10px;
-            }
-            .page-header-flex a {
-                width: 100%;
-                justify-content: center;
-            }
-            .filter-form-grid .filter-col {
-                min-width: 100%;
-            }
-            .filter-actions-flex {
-                width: 100%;
-            }
-            .filter-actions-flex button,
-            .filter-actions-flex a {
-                flex: 1;
-                justify-content: center;
             }
         }
     </style>
     @endpush
 
-    <div class="flex items-center justify-between mb-3 page-header-flex">
-        <div>
-            <h2 class="fw-700" style="font-size:16px;color:#0f172a;margin:0;">Pemakaian Material Lapangan</h2>
-            <p class="text-muted" style="font-size:12px;margin-top:2px;">Catatan pengeluaran barang & material ke mandor / pekerja proyek</p>
+    <div class="space-y-4">
+        {{-- 1. Header Halaman --}}
+        <div class="flex items-center justify-between usage-page-header">
+            <div>
+                <h2 style="font-size:17px;font-weight:700;color:#0f172a;margin:0;letter-spacing:-0.01em;">
+                    Pemakaian Material Lapangan
+                </h2>
+                <p style="font-size:12.5px;color:#64748b;margin:2px 0 0;">
+                    Catatan pengeluaran barang &amp; material ke mandor atau pekerja proyek
+                </p>
+            </div>
+            @can('create material usages')
+            <a href="{{ route('material-usages.create') }}"
+               class="btn btn-sm"
+               style="background:#ea580c;color:#ffffff;border:none;border-radius:7px;padding:8px 14px;font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;gap:6px;text-decoration:none;">
+                <x-lucide-plus style="width:15px;height:15px;" />
+                <span>Catat Pengeluaran</span>
+            </a>
+            @endcan
         </div>
-        @can('create material usages')
-        <a href="{{ route('material-usages.create') }}" class="btn btn-primary btn-sm" style="border-radius:6px;padding:6px 12px;font-size:12px;font-weight:600;box-shadow:0 2px 4px rgba(37,99,235,0.2);">
-            <x-lucide-plus class="me-1" /> Catat Pengeluaran
-        </a>
-        @endcan
-    </div>
 
-    @if (session('success'))
-    <div class="alert alert-success mb-3" style="border-radius:6px;padding:8px 12px;font-size:12px;">
-        <x-lucide-circle-check /> {{ session('success') }}
-    </div>
-    @endif
+        {{-- Alerts --}}
+        @if (session('success'))
+        <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-2.5 rounded-lg text-xs font-medium flex items-center gap-2">
+            <x-lucide-circle-check style="width:16px;height:16px;" class="text-emerald-700 flex-shrink-0" />
+            <span>{{ session('success') }}</span>
+        </div>
+        @endif
 
-    @if (session('error'))
-    <div class="alert alert-danger mb-3" style="border-radius:6px;padding:8px 12px;font-size:12px;">
-        <x-lucide-circle-alert /> {{ session('error') }}
-    </div>
-    @endif
+        @if (session('error'))
+        <div class="bg-red-50 border border-red-200 text-red-800 px-4 py-2.5 rounded-lg text-xs font-medium flex items-center gap-2">
+            <x-lucide-circle-alert style="width:16px;height:16px;" class="text-red-700 flex-shrink-0" />
+            <span>{{ session('error') }}</span>
+        </div>
+        @endif
 
-    <!-- Filter Card -->
-    <div class="card mb-3" style="border:1px solid #e2e8f0;border-radius:10px;background:#ffffff;box-shadow:0 2px 6px -1px rgba(0,0,0,0.03);overflow:hidden;">
-        <div class="card-body" style="padding:12px 16px;">
-            <form method="GET" action="{{ route('material-usages.index') }}" class="filter-form-grid">
-                <div class="filter-col" style="flex: 1.5; min-width: 200px;">
-                    <label class="form-label" style="font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;">Pencarian</label>
+        {{-- 2. Filter Bar --}}
+        <div class="usage-filter-bar">
+            <form method="GET" action="{{ route('material-usages.index') }}" class="usage-filter-grid">
+                <div>
+                    <label class="form-label">Pencarian</label>
                     <div style="position:relative;">
-                        <x-lucide-search style="position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:11px;color:#94a3b8;pointer-events:none;" />
-                        <input type="text" name="search" value="{{ request('search') }}" class="form-control" placeholder="Cari no. pemakaian, pemakai, material..." style="padding-left:28px !important;">
+                        <x-lucide-search style="position:absolute;left:10px;top:50%;transform:translateY(-50%);width:14px;height:14px;color:#94a3b8;pointer-events:none;" />
+                        <input type="text" name="search" value="{{ request('search') }}" class="form-control"
+                               placeholder="Cari no. pemakaian, pemakai, material..."
+                               style="padding-left:32px;">
                     </div>
                 </div>
-                <div class="filter-col">
-                    <label class="form-label" style="font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;">Gudang / Site</label>
+
+                <div>
+                    <label class="form-label">Gudang / Site</label>
                     <select name="warehouse_id" class="form-control">
                         <option value="">Semua Gudang</option>
                         @foreach($warehouses as $wh)
@@ -137,162 +191,178 @@
                         @endforeach
                     </select>
                 </div>
-                <div class="filter-col" style="max-width:140px;">
-                    <label class="form-label" style="font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;">Dari Tanggal</label>
+
+                <div>
+                    <label class="form-label">Dari Tanggal</label>
                     <input type="date" name="start_date" value="{{ request('start_date') }}" class="form-control">
                 </div>
-                <div class="filter-col" style="max-width:140px;">
-                    <label class="form-label" style="font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;">Sampai Tanggal</label>
+
+                <div>
+                    <label class="form-label">Sampai Tanggal</label>
                     <input type="date" name="end_date" value="{{ request('end_date') }}" class="form-control">
+                </div>
+
+                <div style="display:flex;gap:6px;align-items:center;">
+                    <button type="submit" class="btn btn-sm"
+                            style="height:36px;padding:0 14px;background:#0f172a;color:#ffffff;border:none;border-radius:7px;font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:5px;">
+                        <x-lucide-filter style="width:13px;height:13px;" />
+                        <span>Terapkan</span>
+                    </button>
+                    @if(request()->hasAny(['search', 'warehouse_id', 'start_date', 'end_date']) && array_filter(request()->only(['search', 'warehouse_id', 'start_date', 'end_date'])))
+                    <a href="{{ route('material-usages.index') }}" class="btn btn-sm"
+                       style="height:36px;padding:0 12px;background:#ffffff;color:#475569;border:1px solid #cbd5e1;border-radius:7px;font-size:12px;font-weight:500;display:inline-flex;align-items:center;text-decoration:none;">
+                        Reset
+                    </a>
+                    @endif
                 </div>
             </form>
         </div>
-    </div>
 
-    <!-- Data Presentation: Grouped per 1 Minggu -> Hari -> Daftar Pemakaian -->
-    @forelse($groupedUsages as $weekLabel => $dailyGroups)
-        @php
-            $weekFlat = $dailyGroups->flatten(1);
-            $weekUsagesCount = $weekFlat->count();
-            $weekItemsCount = $weekFlat->sum(fn($u) => $u->items->count());
-            $weekId = 'week-' . \Illuminate\Support\Str::slug($weekLabel);
-            $isFirstWeek = $loop->first;
-            $firstWeekDate = \Carbon\Carbon::parse($weekFlat->first()->usage_date);
-            $weekStartParam = $firstWeekDate->copy()->startOfWeek(\Carbon\Carbon::MONDAY)->format('Y-m-d');
-            $weekEndParam = $firstWeekDate->copy()->endOfWeek(\Carbon\Carbon::SUNDAY)->format('Y-m-d');
-        @endphp
-        <div class="card mb-3" style="border:1px solid #e2e8f0;border-radius:10px;background:#ffffff;box-shadow:0 2px 6px -1px rgba(0,0,0,0.03);overflow:hidden;">
-            {{-- Week Header Bar with Accordion toggle --}}
-            <div class="card-header" style="background:#f8fafc;border-bottom:1px solid #e2e8f0;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none;transition:background 0.15s ease;flex-wrap:wrap;gap:10px;" onclick="toggleWeekAccordion('{{ $weekId }}')" onmouseover="this.style.background='#f1f5f9'" onmouseout="this.style.background='#f8fafc'">
-                <div style="display:flex;align-items:center;gap:10px;">
-                    <div style="width:32px;height:32px;border-radius:8px;background:#eff6ff;color:#2563eb;display:flex;align-items:center;justify-content:center;border:1px solid #bfdbfe;">
-                        <x-lucide-calendar-range style="width:16px;height:16px;" />
-                    </div>
+        {{-- 3. Daftar Mingguan -> Harian -> Tabel Pemakaian --}}
+        @forelse($groupedUsages as $weekLabel => $dailyGroups)
+            @php
+                $weekFlat = $dailyGroups->flatten(1);
+                $weekUsagesCount = $weekFlat->count();
+                $weekItemsCount = $weekFlat->sum(fn($u) => $u->items->count());
+                $weekId = 'week-' . \Illuminate\Support\Str::slug($weekLabel);
+                $isFirstWeek = $loop->first;
+                $firstWeekDate = \Carbon\Carbon::parse($weekFlat->first()->usage_date);
+                $weekStartParam = $firstWeekDate->copy()->startOfWeek(\Carbon\Carbon::MONDAY)->format('Y-m-d');
+                $weekEndParam = $firstWeekDate->copy()->endOfWeek(\Carbon\Carbon::SUNDAY)->format('Y-m-d');
+            @endphp
+
+            <div class="usage-week-card">
+                {{-- Header Minggu --}}
+                <div class="usage-week-header" onclick="toggleWeekAccordion('{{ $weekId }}')">
                     <div>
-                        <div style="font-weight:700;font-size:13.5px;color:#0f172a;line-height:1.2;">
+                        <div style="font-weight:700;font-size:13.5px;color:#0f172a;">
                             {{ $weekLabel }}
                         </div>
-                        <div style="font-size:11px;color:#64748b;margin-top:2px;">
-                            Rekap pengeluaran material mingguan terstruktur
+                        <div style="font-size:11.5px;color:#64748b;margin-top:2px;">
+                            {{ $weekUsagesCount }} Transaksi &middot; {{ $weekItemsCount }} Jenis Material
+                        </div>
+                    </div>
+
+                    <div style="display:flex;align-items:center;gap:10px;">
+                        <a href="{{ route('material-usages.export-weekly', array_filter(['week_start' => $weekStartParam, 'week_end' => $weekEndParam, 'warehouse_id' => request('warehouse_id'), 'search' => request('search')])) }}"
+                           onclick="event.stopPropagation();"
+                           title="Export Excel Minggu Ini"
+                           style="background:#ffffff;color:#15803d;border:1px solid #bbf7d0;font-size:11.5px;padding:5px 11px;border-radius:6px;font-weight:600;display:inline-flex;align-items:center;gap:5px;text-decoration:none;">
+                            <x-lucide-file-spreadsheet style="width:14px;height:14px;" />
+                            <span>Export Excel</span>
+                        </a>
+                        <div id="icon-{{ $weekId }}" style="color:#64748b;transition:transform 0.2s ease;{{ $isFirstWeek ? '' : 'transform:rotate(-90deg);' }}">
+                            <x-lucide-chevron-down style="width:18px;height:18px;" />
                         </div>
                     </div>
                 </div>
-                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                    <a href="{{ route('material-usages.export-weekly', array_filter(['week_start' => $weekStartParam, 'week_end' => $weekEndParam, 'warehouse_id' => request('warehouse_id'), 'search' => request('search')])) }}"
-                       onclick="event.stopPropagation();"
-                       class="btn btn-sm"
-                       title="Export Excel Minggu Ini"
-                       style="background:#ffffff;color:#15803d;border:1px solid #bbf7d0;font-size:11px;padding:4px 10px;border-radius:6px;font-weight:600;display:inline-flex;align-items:center;gap:5px;text-decoration:none;">
-                        <x-lucide-file-spreadsheet style="width:13px;height:13px;" />
-                        <span>Export Excel</span>
-                    </a>
-                    <span class="badge" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;font-size:11px;padding:3px 8px;border-radius:6px;font-weight:600;">
-                        {{ $weekUsagesCount }} Transaksi
-                    </span>
-                    <span class="badge" style="background:#f5f3ff;color:#6d28d9;border:1px solid #ddd6fe;font-size:11px;padding:3px 8px;border-radius:6px;font-weight:600;">
-                        {{ $weekItemsCount }} Item Material
-                    </span>
-                    <div id="icon-{{ $weekId }}" style="color:#64748b;transition:transform 0.2s ease;{{ $isFirstWeek ? '' : 'transform:rotate(-90deg);' }}">
-                        <x-lucide-chevron-down style="width:18px;height:18px;" />
-                    </div>
-                </div>
-            </div>
 
-            {{-- Week Body containing Days --}}
-            <div id="body-{{ $weekId }}" style="{{ $isFirstWeek ? '' : 'display:none;' }}">
-                @foreach($dailyGroups as $dayLabel => $dayUsages)
-                    <div style="padding:14px 16px;border-bottom:1px solid #f1f5f9;background:#ffffff;">
-                        {{-- Day Sub-header --}}
-                        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;padding-bottom:6px;border-bottom:1px dashed #cbd5e1;">
-                            <div style="display:flex;align-items:center;gap:6px;font-weight:700;font-size:12px;color:#1e293b;">
-                                <x-lucide-calendar style="width:14px;height:14px;color:#ea580c;" />
-                                <span>{{ $dayLabel }}</span>
-                            </div>
-                            <span style="font-size:11px;color:#64748b;font-weight:600;">
-                                {{ $dayUsages->count() }} Transaksi
-                            </span>
+                {{-- Body Minggu --}}
+                <div id="body-{{ $weekId }}" style="{{ $isFirstWeek ? '' : 'display:none;' }}">
+                    @foreach($dailyGroups as $dayLabel => $dayUsages)
+                        <div class="usage-day-bar">
+                            <span style="font-weight:600;color:#1e293b;">{{ $dayLabel }}</span>
+                            <span style="font-size:11.5px;color:#64748b;">{{ $dayUsages->count() }} Transaksi</span>
                         </div>
 
-                        {{-- Day Table --}}
-                        <div class="table-wrap" style="overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid #e2e8f0;border-radius:8px;">
-                            <table class="data-table usage-table mb-0" style="width:100%;border-collapse:collapse;">
+                        <div style="overflow-x:auto;">
+                            <table class="usage-table">
                                 <thead>
-                                    <tr style="background:#f8fafc;border-bottom:1.5px solid #e2e8f0;">
-                                        <th style="width:180px;text-align:left;white-space:nowrap;padding:9px 12px;font-size:10.5px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:0.04em;">No. Pemakaian</th>
-                                        <th style="width:180px;text-align:left;white-space:nowrap;padding:9px 12px;font-size:10.5px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:0.04em;">Gudang</th>
-                                        <th style="min-width:140px;text-align:left;padding:9px 12px;font-size:10.5px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:0.04em;">Pemakai</th>
-                                        <th style="width:140px;text-align:center;white-space:nowrap;padding:9px 12px;font-size:10.5px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:0.04em;">Material</th>
-                                        <th style="width:110px;text-align:center;white-space:nowrap;padding:9px 12px;font-size:10.5px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:0.04em;">Status</th>
-                                        <th style="width:140px;text-align:left;white-space:nowrap;padding:9px 12px;font-size:10.5px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:0.04em;">Petugas</th>
-                                        <th style="width:90px;text-align:center;white-space:nowrap;padding:9px 12px;font-size:10.5px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:0.04em;">Aksi</th>
+                                    <tr>
+                                        <th style="width:165px;">No. Pemakaian</th>
+                                        <th style="min-width:170px;">Pemakai &amp; Pekerjaan</th>
+                                        <th style="min-width:160px;">Gudang</th>
+                                        <th style="min-width:230px;">Material Dikeluarkan</th>
+                                        <th style="width:105px;text-align:center;">Status</th>
+                                        <th style="width:150px;">Petugas</th>
+                                        <th style="width:86px;text-align:center;">Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @foreach($dayUsages as $usage)
-                                    @php $rowId = 'row-items-' . $usage->id; @endphp
-                                    <tr style="border-bottom:1px solid #f1f5f9;{{ $usage->status === 'cancelled' ? 'opacity:0.6;' : '' }}">
-                                        {{-- No. Pemakaian --}}
-                                        <td class="nowrap" style="padding:10px 12px;vertical-align:middle;">
-                                            <a href="{{ route('material-usages.show', $usage) }}" class="text-primary fw-700" style="font-size:12.5px;text-decoration:none;">
+                                    @php
+                                        $rowId = 'row-items-' . $usage->id;
+                                        $firstItem = $usage->items->first();
+                                        $extraCount = max(0, $usage->items->count() - 1);
+                                    @endphp
+                                    <tr class="usage-main-row" style="{{ $usage->status === 'cancelled' ? 'opacity:0.6;' : '' }}">
+                                        <td>
+                                            <a href="{{ route('material-usages.show', $usage) }}"
+                                               style="font-weight:600;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;color:#0f172a;text-decoration:none;"
+                                               class="hover:underline">
                                                 {{ $usage->usage_number }}
                                             </a>
                                             @if($usage->materialRequest)
-                                            <div class="text-muted" style="font-size:10.5px;margin-top:2px;">
-                                                MR: <a href="{{ route('material-requests.show', $usage->materialRequest) }}" style="color:#64748b;text-decoration:underline;">#{{ $usage->materialRequest->request_number }}</a>
-                                            </div>
+                                                <div style="font-size:11px;color:#64748b;margin-top:2px;">
+                                                    MR: <a href="{{ route('material-requests.show', $usage->materialRequest) }}" style="color:#475569;text-decoration:underline;">#{{ $usage->materialRequest->request_number }}</a>
+                                                </div>
                                             @endif
                                         </td>
 
-                                        {{-- Gudang --}}
-                                        <td class="nowrap" style="padding:10px 12px;vertical-align:middle;">
-                                            <span class="badge" style="font-size:11px;font-weight:600;padding:3px 8px;border-radius:4px;white-space:nowrap;{{ $usage->warehouse?->is_central ? 'background:#eff6ff;color:#2563eb;border:1px solid #bfdbfe;' : 'background:#f8fafc;color:#475569;border:1px solid #e2e8f0;' }}">
-                                                <x-lucide-warehouse class="me-1" style="width:11px;height:11px;display:inline-block;vertical-align:-1px;" />{{ $usage->warehouse?->name ?? '-' }}
-                                            </span>
+                                        <td>
+                                            <div style="font-weight:600;color:#0f172a;">{{ $usage->recipient_name }}</div>
+                                            <div style="font-size:11px;color:#64748b;margin-top:1px;">
+                                                {{ $usage->job_section ?: 'Pekerjaan Umum' }}
+                                            </div>
                                         </td>
 
-                                        {{-- Pemakai (previously Penerima) --}}
-                                        <td style="padding:10px 12px;vertical-align:middle;">
-                                            <div class="fw-700" style="color:#0f172a;font-size:12px;">{{ $usage->recipient_name }}</div>
+                                        <td style="color:#334155;">
+                                            {{ $usage->warehouse?->name ?? '-' }}
                                         </td>
 
-                                        {{-- Material with Quick View Button --}}
-                                        <td class="nowrap text-center" style="padding:10px 12px;vertical-align:middle;">
-                                            <button type="button" onclick="toggleUsageItems('{{ $rowId }}')" 
-                                                    class="btn btn-sm" 
-                                                    style="background:#f5f3ff;color:#6d28d9;border:1px solid #ddd6fe;font-size:11px;font-weight:700;padding:2px 8px;border-radius:12px;display:inline-flex;align-items:center;gap:4px;cursor:pointer;transition:all 0.15s ease;"
-                                                    title="Klik untuk melihat rincian material yang dikeluarkan">
-                                                <x-lucide-boxes style="width:12px;height:12px;" />
-                                                <span>{{ $usage->items->count() }} Jenis</span>
-                                                <x-lucide-chevron-down id="icon-item-{{ $rowId }}" style="width:10px;height:10px;transition:transform 0.15s ease;" />
-                                            </button>
+                                        <td>
+                                            @if($firstItem)
+                                                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                                                    <div>
+                                                        <span style="font-weight:600;color:#0f172a;">{{ $firstItem->displayName() }}</span>
+                                                        <span style="color:#475569;font-size:12px;margin-left:4px;font-variant-numeric:tabular-nums;">
+                                                            ({{ format_quantity($firstItem->quantity) }} {{ $firstItem->displayUnit() }})
+                                                        </span>
+                                                    </div>
+                                                    @if($extraCount > 0 || $usage->items->count() > 0)
+                                                        <button type="button" onclick="toggleUsageItems('{{ $rowId }}')"
+                                                                style="background:none;border:none;padding:2px 4px;font-size:11px;font-weight:600;color:#475569;cursor:pointer;display:inline-flex;align-items:center;gap:2px;white-space:nowrap;"
+                                                                title="Lihat semua rincian item">
+                                                            <span>{{ $extraCount > 0 ? "+{$extraCount} lainnya" : 'Rincian' }}</span>
+                                                            <x-lucide-chevron-down id="icon-item-{{ $rowId }}" style="width:12px;height:12px;transition:transform 0.15s ease;" />
+                                                        </button>
+                                                    @endif
+                                                </div>
+                                            @else
+                                                <span style="color:#94a3b8;">-</span>
+                                            @endif
                                         </td>
 
-                                        {{-- Status --}}
-                                        <td class="nowrap text-center" style="padding:10px 12px;vertical-align:middle;">
+                                        <td style="text-align:center;">
                                             @if($usage->status === 'cancelled')
-                                                <span class="badge" style="background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;font-size:11px;padding:3px 8px;border-radius:12px;font-weight:600;white-space:nowrap;">
-                                                    <x-lucide-circle-x class="me-1" style="width:11px;height:11px;display:inline-block;vertical-align:-1px;" /> Dibatalkan
+                                                <span style="display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;">
+                                                    Dibatalkan
                                                 </span>
                                             @else
-                                                <span class="badge" style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;font-size:11px;padding:3px 8px;border-radius:12px;font-weight:600;white-space:nowrap;">
-                                                    <x-lucide-circle-check class="me-1" style="width:11px;height:11px;display:inline-block;vertical-align:-1px;" /> Selesai
+                                                <span style="display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;">
+                                                    Selesai
                                                 </span>
                                             @endif
                                         </td>
 
-                                        {{-- Petugas --}}
-                                        <td class="nowrap" style="padding:10px 12px;vertical-align:middle;">
-                                            <span style="font-size:11.5px;color:#64748b;">{{ $usage->issuedBy?->name ?? '-' }}</span>
+                                        <td style="color:#64748b;font-size:12px;">
+                                            {{ $usage->issuedBy?->name ?? '-' }}
                                         </td>
 
-                                        {{-- Aksi --}}
-                                        <td class="nowrap text-center" style="padding:10px 12px;vertical-align:middle;">
-                                            <div class="flex justify-center gap-1" style="align-items:center;">
-                                                <a href="{{ route('material-usages.show', $usage) }}" class="btn btn-sm btn-light border" title="Lihat Detail &amp; Riwayat" style="width:28px;height:28px;padding:0;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;color:#2563eb;background:#f8fafc;">
+                                        <td style="text-align:center;">
+                                            <div style="display:inline-flex;align-items:center;gap:4px;">
+                                                <a href="{{ route('material-usages.show', $usage) }}"
+                                                   class="btn btn-sm btn-light border"
+                                                   title="Lihat Detail"
+                                                   style="width:28px;height:28px;padding:0;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;color:#334155;background:#ffffff;">
                                                     <x-lucide-eye style="width:13px;height:13px;" />
                                                 </a>
                                                 @if($usage->status !== 'cancelled')
-                                                <a href="{{ route('material-usages.print', $usage) }}" target="_blank" class="btn btn-sm btn-light border" title="Cetak Pemakaian Material" style="width:28px;height:28px;padding:0;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;color:#64748b;background:#f8fafc;">
+                                                <a href="{{ route('material-usages.print', $usage) }}"
+                                                   target="_blank"
+                                                   class="btn btn-sm btn-light border"
+                                                   title="Cetak Pemakaian Material"
+                                                   style="width:28px;height:28px;padding:0;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;color:#334155;background:#ffffff;">
                                                     <x-lucide-printer style="width:13px;height:13px;" />
                                                 </a>
                                                 @endif
@@ -300,78 +370,64 @@
                                         </td>
                                     </tr>
 
-                                    {{-- Quick View Drawer / Row for Items --}}
-                                    <tr id="{{ $rowId }}" style="display:none;background:#f8fafc;">
-                                        <td colspan="7" style="padding:10px 14px;border-bottom:1.5px solid #e2e8f0;">
-                                            <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:10px 14px;box-shadow:inset 0 1px 2px rgba(0,0,0,0.02);">
-                                                <div style="font-size:11.5px;font-weight:700;color:#1e293b;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;">
-                                                    <div style="display:flex;align-items:center;gap:6px;">
-                                                        <x-lucide-boxes style="width:13px;height:13px;color:#2563eb;" />
-                                                        <span>Rincian Item Material (#{{ $usage->usage_number }} &bull; Pemakai: {{ $usage->recipient_name }})</span>
-                                                    </div>
-                                                    @if($usage->job_section)
-                                                    <span style="font-size:10.5px;color:#64748b;">
-                                                        Pekerjaan: <strong>{{ $usage->job_section }}</strong>
-                                                    </span>
-                                                    @endif
-                                                </div>
-                                                <table style="width:100%;font-size:11px;border-collapse:collapse;">
-                                                    <thead>
-                                                        <tr style="border-bottom:1px solid #e2e8f0;color:#64748b;text-align:left;">
-                                                            <th style="padding:4px 6px;width:30px;">#</th>
-                                                            <th style="padding:4px 6px;">Nama Material</th>
-                                                            <th style="padding:4px 6px;text-align:right;width:120px;">Jumlah Keluar</th>
-                                                            <th style="padding:4px 6px;">Keterangan</th>
-                                                        </tr>
-                                                    </thead>
-                                                    <tbody>
-                                                        @foreach($usage->items as $idx => $it)
-                                                        <tr style="border-bottom:1px dashed #f1f5f9;">
-                                                            <td style="padding:5px 6px;color:#94a3b8;">{{ $idx + 1 }}</td>
-                                                            <td style="padding:5px 6px;font-weight:600;color:#0f172a;">
-                                                                {{ $it->displayName() }}
-                                                                @if($it->isCustom())
-                                                                    <span style="font-size:9px;color:#7c3aed;background:#f5f3ff;border:1px solid #ddd6fe;padding:1px 3px;border-radius:3px;">Custom</span>
-                                                                @endif
-                                                            </td>
-                                                            <td style="padding:5px 6px;text-align:right;font-weight:700;color:#1e3a8a;">
-                                                                {{ format_quantity($it->quantity) }} {{ $it->displayUnit() }}
-                                                            </td>
-                                                            <td style="padding:5px 6px;color:#64748b;">
-                                                                {{ $it->notes ?: '-' }}
-                                                            </td>
-                                                        </tr>
-                                                        @endforeach
-                                                    </tbody>
-                                                </table>
+                                    {{-- Drawer Rincian Item (Flat Inset, Tanpa Nested Card) --}}
+                                    <tr id="{{ $rowId }}" class="usage-drawer-row" style="display:none;">
+                                        <td colspan="7">
+                                            <div style="font-size:11.5px;font-weight:600;color:#475569;margin-bottom:6px;">
+                                                Rincian Item (#{{ $usage->usage_number }})
                                             </div>
+                                            <table style="width:100%;font-size:12px;border-collapse:collapse;">
+                                                <thead>
+                                                    <tr style="border-bottom:1px solid #cbd5e1;color:#64748b;text-align:left;font-size:11px;">
+                                                        <th style="padding:4px 8px 4px 0;width:30px;">#</th>
+                                                        <th style="padding:4px 8px;">Nama Material</th>
+                                                        <th style="padding:4px 8px;text-align:right;width:140px;">Jumlah Keluar</th>
+                                                        <th style="padding:4px 8px;">Keterangan</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @foreach($usage->items as $idx => $it)
+                                                    <tr style="border-bottom:1px dashed #e2e8f0;">
+                                                        <td style="padding:5px 8px 5px 0;color:#94a3b8;">{{ $idx + 1 }}</td>
+                                                        <td style="padding:5px 8px;font-weight:600;color:#0f172a;">
+                                                            {{ $it->displayName() }}
+                                                            @if($it->isCustom())
+                                                                <span style="font-size:10px;font-weight:500;color:#64748b;margin-left:4px;">(Custom)</span>
+                                                            @endif
+                                                        </td>
+                                                        <td style="padding:5px 8px;text-align:right;font-weight:600;color:#0f172a;font-variant-numeric:tabular-nums;">
+                                                            {{ format_quantity($it->quantity) }} {{ $it->displayUnit() }}
+                                                        </td>
+                                                        <td style="padding:5px 8px;color:#64748b;">
+                                                            {{ $it->notes ?: '-' }}
+                                                        </td>
+                                                    </tr>
+                                                    @endforeach
+                                                </tbody>
+                                            </table>
                                         </td>
                                     </tr>
                                     @endforeach
                                 </tbody>
                             </table>
                         </div>
-                    </div>
-                @endforeach
-            </div>
-        </div>
-    @empty
-        <div class="card" style="border:1px solid #e2e8f0;border-radius:10px;background:#ffffff;box-shadow:0 2px 6px -1px rgba(0,0,0,0.03);overflow:hidden;">
-            <div style="text-align:center;padding:42px 16px;color:#94a3b8;">
-                <div style="display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;margin-bottom:10px;color:#94a3b8;">
-                    <x-lucide-inbox style="width:24px;height:24px;" />
+                    @endforeach
                 </div>
-                <div style="font-size:13.5px;font-weight:700;color:#475569;">Belum Ada Riwayat Pemakaian Material</div>
-                <div style="font-size:11.5px;color:#94a3b8;margin-top:2px;">Gunakan tombol '+ Catat Pengeluaran' untuk memulai pencatatan baru.</div>
             </div>
-        </div>
-    @endforelse
+        @empty
+            <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;text-align:center;padding:42px 16px;color:#64748b;">
+                <x-lucide-inbox style="width:28px;height:28px;color:#94a3b8;margin:0 auto 8px;" />
+                <div style="font-size:13.5px;font-weight:600;color:#334155;">Belum Ada Riwayat Pemakaian Material</div>
+                <div style="font-size:12px;color:#94a3b8;margin-top:2px;">Gunakan tombol '+ Catat Pengeluaran' untuk memulai pencatatan baru.</div>
+            </div>
+        @endforelse
 
-    @if($usages->hasPages())
-    <div style="margin-top:14px;padding:8px 12px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;">
-        {{ $usages->links() }}
+        @if($usages->hasPages())
+        <div style="padding:10px 14px;background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;">
+            {{ $usages->links() }}
+        </div>
+        @endif
     </div>
-    @endif
 
     @push('scripts')
     <script>

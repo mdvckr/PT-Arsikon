@@ -152,6 +152,7 @@ Route::middleware(['auth', 'auth.session', 'verified'])->group(function () {
         Route::post('/purchase-orders/{purchaseOrder}/send',   [PurchaseOrderController::class, 'send'])->name('purchase-orders.send');
         Route::post('/purchase-orders/{purchaseOrder}/cancel', [PurchaseOrderController::class, 'cancel'])->name('purchase-orders.cancel');
         Route::post('/purchase-orders/{purchaseOrder}/close',  [PurchaseOrderController::class, 'close'])->name('purchase-orders.close');
+        Route::post('/purchase-orders/{purchaseOrder}/settle-payment', [PurchaseOrderController::class, 'settlePayment'])->name('purchase-orders.settle-payment');
         Route::put('/purchase-orders/{purchaseOrder}/schedules', [PurchaseOrderController::class, 'updateSchedules'])->name('purchase-orders.update-schedules');
     });
 
