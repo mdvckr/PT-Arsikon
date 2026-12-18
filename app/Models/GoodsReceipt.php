@@ -15,6 +15,7 @@ class GoodsReceipt extends Model
         'receipt_number',
         'purchase_order_id',
         'material_request_id',
+        'purchase_receipt_id',
         'supplier_id',
         'supplier_name',
         'warehouse_id',
@@ -44,6 +45,11 @@ class GoodsReceipt extends Model
     public function materialRequest(): BelongsTo
     {
         return $this->belongsTo(MaterialRequest::class);
+    }
+
+    public function purchaseReceipt(): BelongsTo
+    {
+        return $this->belongsTo(PurchaseReceipt::class);
     }
 
     public function supplier(): BelongsTo

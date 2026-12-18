@@ -72,8 +72,8 @@ class DailyLogController extends Controller
         $date = Carbon::parse($dateStr)->toDateString();
 
         $warehouses = $user->hasAnyRole(['Owner', 'Admin Pusat'])
-            ? Warehouse::orderBy('name')->get()
-            : $user->warehouses;
+            ? Warehouse::with('project')->orderBy('name')->get()
+            : $user->warehouses()->with('project')->get();
 
         $activeWarehouseId = $request->warehouse_id ?? session('active_warehouse_id') ?? $user->activeWarehouse()?->id;
         $selectedWarehouse = Warehouse::find($activeWarehouseId) ?? $warehouses->first();

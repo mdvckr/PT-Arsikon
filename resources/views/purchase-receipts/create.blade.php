@@ -145,6 +145,7 @@
                                             <option value="Material">Material</option>
                                             <option value="Alat">Alat</option>
                                             <option value="Konsumsi">Konsumsi</option>
+                                            <option value="ATK">ATK</option>
                                             <option value="Operasional">Operasional</option>
                                         </select>
                                     </td>
@@ -276,28 +277,28 @@
                     </div>
                 </div>
 
-                {{-- Alert Saldo Kas Kurang (hanya jika pakai Kas Proyek) --}}
-                <div x-show="paymentSource === 'project_cash' && isBalanceInsufficient" class="mt-4 p-3.5 rounded-lg" style="background:#fff7ed;border:1.5px solid #fdba74;color:#9a3412;">
+                {{-- Alert Saldo Kas Akan Minus (hanya jika pakai Kas Proyek) --}}
+                <div x-show="paymentSource === 'project_cash' && isBalanceInsufficient" class="mt-4 p-3.5 rounded-lg" style="background:#fef2f2;border:1.5px solid #fecaca;color:#991b1b;">
                     <div class="flex items-start gap-2.5">
-                        <x-lucide-circle-alert class="text-amber-600 mt-0.5" style="font-size:18px;flex-shrink:0;" />
+                        <x-lucide-circle-alert class="text-red-600 mt-0.5" style="font-size:18px;flex-shrink:0;" />
                         <div class="w-full">
-                            <strong style="font-size:13px;display:block;color:#9a3412;">Saldo Kas Proyek Tidak Mencukupi — Nota Akan Disimpan Sebagai MENUNGGU SALDO</strong>
-                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 my-2 p-2.5 rounded-md" style="background:#ffedd5;border:1px solid #fed7aa;font-size:12px;">
+                            <strong style="font-size:13px;display:block;color:#991b1b;">Saldo Kas Proyek Kurang — Saldo Akan Menjadi Minus (Defisit)</strong>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 my-2 p-2.5 rounded-md" style="background:#fee2e2;border:1px solid #fecaca;font-size:12px;">
                                 <div>
-                                    <span style="color:#9a3412;display:block;font-size:11px;">Saldo Kas Tersedia:</span>
+                                    <span style="color:#991b1b;display:block;font-size:11px;">Saldo Kas Saat Ini:</span>
                                     <strong style="color:#0f172a;" x-text="formatRupiah(currentBalance)"></strong>
                                 </div>
                                 <div>
-                                    <span style="color:#9a3412;display:block;font-size:11px;">Nominal Nota:</span>
+                                    <span style="color:#991b1b;display:block;font-size:11px;">Nominal Nota:</span>
                                     <strong style="color:#0f172a;" x-text="formatRupiah(grandTotal)"></strong>
                                 </div>
                                 <div>
-                                    <span style="color:#9a3412;display:block;font-size:11px;">Kekurangan Saldo:</span>
-                                    <strong style="color:#dc2626;" x-text="formatRupiah(Math.max(0, grandTotal - currentBalance))"></strong>
+                                    <span style="color:#991b1b;display:block;font-size:11px;">Saldo Akhir Setelah Nota:</span>
+                                    <strong style="color:#dc2626;" x-text="formatRupiah(remainingBalance)"></strong>
                                 </div>
                             </div>
-                            <span style="font-size:12px;color:#7c2d12;line-height:1.4;display:block;">
-                                Saldo kas proyek <strong>tidak akan menjadi negatif</strong> dan tidak dipotong sekarang. Nota tetap tersimpan dengan status <strong>MENUNGGU SALDO</strong> dan dapat diproses setelah dana kas mencukupi. (Atau ubah ke <strong>Piutang</strong> jika pembelian bertempo ke toko).
+                            <span style="font-size:12px;color:#7f1d1d;line-height:1.4;display:block;">
+                                Saldo kas proyek tetap akan dipotong dan tercatat sebagai <strong>minus / defisit</strong>. Kekurangan saldo akan otomatis tertutup saat pengajuan kas / top-up disetujui pusat.
                             </span>
                         </div>
                     </div>
@@ -308,7 +309,7 @@
                 <a href="{{ route('purchase-receipts.index') }}" class="btn btn-light">Batal</a>
                 <button type="submit" id="submit_btn" class="btn btn-primary" style="padding:10px 24px;font-weight:700;">
                     <x-lucide-save class="me-1" />
-                    <span x-text="paymentSource === 'piutang' ? 'Simpan Nota (Status Piutang)' : (isBalanceInsufficient ? 'Simpan Nota (Menunggu Saldo)' : 'Simpan & Potong Saldo Kas')"></span>
+                    <span x-text="paymentSource === 'piutang' ? 'Simpan Nota (Status Piutang)' : 'Simpan & Potong Saldo Kas'"></span>
                 </button>
             </div>
         </form>
@@ -457,7 +458,8 @@
                 },
 
                 formatRupiah(num) {
-                    return 'Rp ' + Math.round(num || 0).toLocaleString('id-ID');
+                    const n = Math.round(num || 0);
+                    return (n < 0 ? '-Rp ' : 'Rp ') + Math.abs(n).toLocaleString('id-ID');
                 },
 
                 onProjectChange(e) {

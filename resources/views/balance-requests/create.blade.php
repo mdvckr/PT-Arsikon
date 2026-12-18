@@ -55,10 +55,11 @@
                         </p>
                     </div>
 
-                    <div class="bg-white dark:bg-slate-900 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-end shrink-0">
+                    @php $curBalVal = (float) ($project->operational_balance ?? 0); @endphp
+                    <div class="bg-white dark:bg-slate-900 px-3.5 py-2.5 rounded-xl border {{ $curBalVal < 0 ? 'border-rose-200' : 'border-slate-200 dark:border-slate-700' }} text-end shrink-0">
                         <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Sisa Saldo Kas Saat Ini</div>
-                        <div class="text-base font-black text-emerald-700 dark:text-emerald-400 tabular-nums">
-                            {{ 'Rp ' . number_format($project->operational_balance ?? 0, 0, ',', '.') }}
+                        <div class="text-base font-black {{ $curBalVal < 0 ? 'text-rose-600' : 'text-emerald-700 dark:text-emerald-400' }} tabular-nums">
+                            {{ ($curBalVal < 0 ? '-Rp ' : 'Rp ') . number_format(abs($curBalVal), 0, ',', '.') }}
                         </div>
                     </div>
                 </div>

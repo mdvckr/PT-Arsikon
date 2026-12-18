@@ -15,6 +15,7 @@ class GoodsReceiptItem extends Model
         'item_type',
         'purchase_order_item_id',
         'material_request_item_id',
+        'purchase_receipt_item_id',
         'po_delivery_schedule_id',
         'stage_reference',
         'material_id',
@@ -49,6 +50,11 @@ class GoodsReceiptItem extends Model
     public function material(): BelongsTo
     {
         return $this->belongsTo(Material::class);
+    }
+
+    public function purchaseReceiptItem(): BelongsTo
+    {
+        return $this->belongsTo(PurchaseReceiptItem::class);
     }
 
     public function tool(): BelongsTo

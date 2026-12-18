@@ -376,7 +376,8 @@
             ?? $relatedPos->first(fn($p) => $p->status !== 'received' && $p->status !== 'cancelled')
             ?? $relatedPos->first();
         $inTransitDist = $materialRequest->distributions->firstWhere('status', 'in_transit');
-        $canReceiveGr = auth()->user()->can('create goods receipts');
+        $canReceiveGr = auth()->user()->can('create goods receipts')
+            && !auth()->user()->hasAnyRole(['Site Engineer', 'Site Manager', 'Project Manager']);
         $canReceiveDist = $inTransitDist && $inTransitDist->canUserReceive(auth()->user());
         $canEdit = !auth()->user()->hasRole('Owner') && in_array($materialRequest->status, ['submitted', 'draft']) &&
             ($materialRequest->requested_by_user_id === auth()->id() || auth()->user()->hasRole('Admin Pusat'));
@@ -1137,63 +1138,6 @@
                                 </a>
                             </td>
                         </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-        </div>
-        @endif
-
-        {{-- 2. Riwayat Penerimaan Barang Masuk (Goods Receipts) --}}
-        @if($allGrs->isNotEmpty())
-        <div class="dossier-card mb-4">
-            <div class="dossier-card-head">
-                <h3>
-                    <x-lucide-package-check class="text-blue-600" />
-                    <span>Riwayat Penerimaan Barang Masuk (Goods Receipts / GR)</span>
-                </h3>
-                <span class="badge" style="background:#eff6ff;color:#1e40af;font-weight:700;font-size:11px;padding:3px 9px;border-radius:12px;border:1px solid #bfdbfe;">
-                    {{ $allGrs->count() }} Dokumen GR
-                </span>
-            </div>
-            <div style="overflow-x:auto;">
-                <table class="dossier-data-table">
-                    <thead>
-                        <tr>
-                            <th>No. Dokumen GR</th>
-                            <th>Tgl Terima</th>
-                            <th>Gudang Penerima</th>
-                            <th>Pemasok / Referensi PO</th>
-                            <th>Penerima</th>
-                            <th style="text-align:center;">Status</th>
-                           
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach($allGrs as $gr)
-                        <tr>
-                            <td>
-                                <a href="{{ route('goods-receipts.show', $gr) }}" style="font-weight:700;color:#2563eb;text-decoration:none;">
-                                    {{ $gr->receipt_number }}
-                                </a>
-                            </td>
-                            <td>{{ $gr->receipt_date ? \Carbon\Carbon::parse($gr->receipt_date)->format('d/m/Y') : '-' }}</td>
-                            <td>{{ $gr->warehouse?->name ?? '-' }}</td>
-                            <td>
-                                <span style="font-weight:600;color:#0f172a;">{{ $gr->supplier?->name ?? ($gr->supplier_name ?? '-') }}</span>
-                                @if($gr->purchaseOrder)
-                                    <div style="font-size:11px;color:#2563eb;">(PO: {{ $gr->purchaseOrder->po_number }})</div>
-                                @endif
-                            </td>
-                            <td><strong style="color:#0f172a;">{{ $gr->received_by_name ?? ($gr->receivedBy?->name ?? '-') }}</strong></td>
-                            <td style="text-align:center;">
-                                @if($gr->status === 'confirmed')
-                                    <span class="badge" style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;font-size:10.5px;padding:3px 8px;border-radius:8px;font-weight:700;"><x-lucide-check class="me-1" /> Dikonfirmasi</span>
-                                @else
-                                    <span class="badge" style="background:#fffbeb;color:#b45309;border:1px solid #fde68a;font-size:10.5px;padding:3px 8px;border-radius:8px;font-weight:600;">Draft</span>
-                                @endif
-                            </td>
-                                                  </tr>
                         @endforeach
                     </tbody>
                 </table>

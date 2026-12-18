@@ -1075,7 +1075,6 @@ function switchRowToCustom(idx, isTool, initialData) {
             + 'data-base-name="' + escHtml(initialData.name || '') + '" '
             + 'style="font-weight:600;font-size:12.5px;height:38px;border-radius:7px;" '
             + 'oninput="onCustomNameInput(' + idx + ');">'
-            + '<button type="button" class="btn btn-sm btn-light border" onclick="revertRowToStandard(' + idx + ', ' + (isTool ? 'true' : 'false') + ')" title="Kembali ke Pilih dari Inventori" style="font-size:11px;height:38px;padding:0 8px;border-radius:7px;color:#64748b;"><i class="fas fa-rotate-left"></i></button>'
             + '</div>'
             + '<div class="mt-1" style="display:flex;align-items:center;gap:6px;">'
             + '</div>'
@@ -1326,7 +1325,6 @@ function addRow(type, opts) {
             + 'data-base-name="' + escHtml(initialName) + '" '
             + 'style="font-weight:600;font-size:12.5px;height:38px;border-radius:7px;" '
             + 'oninput="onCustomNameInput(' + idx + ');">'
-            + '<button type="button" class="btn btn-sm btn-light border" onclick="revertRowToStandard(' + idx + ', ' + (isTool ? 'true' : 'false') + ')" title="Kembali ke Pilih dari Inventori" style="font-size:11px;height:38px;padding:0 8px;border-radius:7px;color:#64748b;"><i class="fas fa-rotate-left"></i></button>'
             + '</div>'
             + '<div class="mt-1" style="display:flex;align-items:center;gap:6px;">'
             + '</div>'
@@ -1448,6 +1446,7 @@ function addRow(type, opts) {
         + '<input type="hidden" name="items[' + idx + '][stage_reference]" id="stage-input-' + idx + '" value="' + escHtml(stageRef) + '">'
         + (opts.purchase_order_item_id ? '<input type="hidden" name="items[' + idx + '][purchase_order_item_id]" value="' + opts.purchase_order_item_id + '">' : '')
         + (opts.material_request_item_id ? '<input type="hidden" name="items[' + idx + '][material_request_item_id]" value="' + opts.material_request_item_id + '">' : '')
+        + (opts.purchase_receipt_item_id ? '<input type="hidden" name="items[' + idx + '][purchase_receipt_item_id]" value="' + opts.purchase_receipt_item_id + '">' : '')
         + (opts.po_delivery_schedule_id ? '<input type="hidden" name="items[' + idx + '][po_delivery_schedule_id]" value="' + opts.po_delivery_schedule_id + '">' : '')
         + '<div style="display:inline-flex;flex-direction:column;align-items:center;gap:1px;">'
         + typeBadgeHtml + refText
@@ -2003,6 +2002,11 @@ function recalcDiscrepancy(idx, changedField) {
 function loadPoItems(poId) {
     const banner = document.getElementById('poInfoBanner');
     const bannerText = document.getElementById('poBannerText');
+    const dailyReceiptSel = document.getElementById('dailyReceiptSelect');
+    if (dailyReceiptSel && selectedOption && selectedOption.value) {
+        dailyReceiptSel.value = '';
+    }
+
     const mrSelect = document.getElementById('mrSelect');
     if (!poId) {
         if (banner) banner.style.display = 'none';
@@ -2111,14 +2115,21 @@ function onVendorDeliverySelect(selectEl) {
     if (!selectEl) return;
     const selectedOption = selectEl.options[selectEl.selectedIndex];
 
+    const dailyReceiptSel = document.getElementById('dailyReceiptSelect');
+    if (dailyReceiptSel && selectedOption && selectedOption.value) {
+        dailyReceiptSel.value = '';
+    }
+
     const mrSelect = document.getElementById('mrSelect');
     const poSelect = document.getElementById('poSelect');
+    const prSelect = document.getElementById('purchaseReceiptSelect');
     const banner = document.getElementById('vendorDeliveryBanner');
     const bannerText = document.getElementById('vendorDeliveryBannerText');
 
     if (!selectedOption || !selectedOption.value) {
         if (mrSelect) mrSelect.value = '';
         if (poSelect) poSelect.value = '';
+        if (prSelect) prSelect.value = '';
         setSupplierByName('', '');
         if (banner) banner.style.display = 'none';
         document.getElementById('itemsBody').innerHTML = '';
@@ -2132,6 +2143,8 @@ function onVendorDeliverySelect(selectEl) {
     const poNumber = selectedOption.getAttribute('data-po-number') || '';
     const mrId = selectedOption.getAttribute('data-mr-id') || '';
     const mrNumber = selectedOption.getAttribute('data-mr-number') || '';
+    const prId = selectedOption.getAttribute('data-pr-id') || '';
+    const prNumber = selectedOption.getAttribute('data-pr-number') || '';
     const supplierId = selectedOption.getAttribute('data-supplier-id') || '';
     const supplierName = selectedOption.getAttribute('data-supplier-name') || '';
     const warehouseId = selectedOption.getAttribute('data-warehouse-id') || '';
@@ -2140,6 +2153,7 @@ function onVendorDeliverySelect(selectEl) {
     // Set hidden fields
     if (mrSelect) mrSelect.value = mrId;
     if (poSelect) poSelect.value = poId;
+    if (prSelect) prSelect.value = prId;
 
     // Set Supplier
     if (supplierName) {
@@ -2158,6 +2172,7 @@ function onVendorDeliverySelect(selectEl) {
         banner.style.display = 'block';
         let html = '<div style="font-weight:700;color:#166534;font-size:12px;">' + escHtml(supplierName) + '</div>';
         html += '<div style="font-size:11px;color:#15803d;margin-top:2px;">';
+        if (prNumber) html += 'Terkoneksi ke Nota Harian <strong>#' + escHtml(prNumber) + '</strong>';
         if (mrNumber) html += 'Terkoneksi ke PO Lapangan <strong>#' + escHtml(mrNumber) + '</strong>';
         if (poNumber) html += ' • PO Vendor <strong>#' + escHtml(poNumber) + '</strong>';
         if (projectName) html += ' (' + escHtml(projectName) + ')';
@@ -2166,11 +2181,130 @@ function onVendorDeliverySelect(selectEl) {
     }
 
     // Load items for this specific delivery
-    if (mrId) {
+    if (prId) {
+        loadPurchaseReceiptItems(prId);
+    } else if (mrId) {
         loadMrItems(mrId, poId ? poId : null);
     } else if (poId) {
         loadPoItems(poId);
     }
+}
+
+function onDailyReceiptSelect(selectEl) {
+    if (!selectEl) return;
+    const selectedOption = selectEl.options[selectEl.selectedIndex];
+
+    const vdSelect = document.getElementById('vendorDeliverySelect');
+    const mrSelect = document.getElementById('mrSelect');
+    const poSelect = document.getElementById('poSelect');
+    const prSelect = document.getElementById('purchaseReceiptSelect');
+    const banner = document.getElementById('vendorDeliveryBanner');
+    const bannerText = document.getElementById('vendorDeliveryBannerText');
+
+    if (vdSelect) vdSelect.value = '';
+    if (mrSelect) mrSelect.value = '';
+    if (poSelect) poSelect.value = '';
+
+    if (!selectedOption || !selectedOption.value) {
+        if (prSelect) prSelect.value = '';
+        if (vdSelect && vdSelect.value) {
+            onVendorDeliverySelect(vdSelect);
+            return;
+        }
+        setSupplierByName('', '');
+        if (banner) banner.style.display = 'none';
+        document.getElementById('itemsBody').innerHTML = '';
+        rowCount = 0;
+        checkEmptyState();
+        checkAndUpdateWarehouseLock();
+        return;
+    }
+
+    const prId = selectedOption.getAttribute('data-pr-id') || selectedOption.value;
+    const prNumber = selectedOption.getAttribute('data-pr-number') || '';
+    const supplierId = selectedOption.getAttribute('data-supplier-id') || '';
+    const supplierName = selectedOption.getAttribute('data-supplier-name') || '';
+    const warehouseId = selectedOption.getAttribute('data-warehouse-id') || '';
+    const projectName = selectedOption.getAttribute('data-project') || '';
+
+    if (prSelect) prSelect.value = prId;
+    if (supplierName) setSupplierByName(supplierName, supplierId);
+
+    const whSelect = document.getElementById('warehouseSelect');
+    if (warehouseId && whSelect) {
+        whSelect.value = warehouseId;
+        onUserWarehouseChange(whSelect);
+    }
+
+    if (banner && bannerText) {
+        banner.style.display = 'block';
+        let html = '<div style="font-weight:700;color:#166534;font-size:12px;">' + escHtml(supplierName) + '</div>';
+        html += '<div style="font-size:11px;color:#15803d;margin-top:2px;">';
+        if (prNumber) html += 'Terkoneksi ke Nota Harian <strong>#' + escHtml(prNumber) + '</strong>';
+        if (projectName) html += ' (' + escHtml(projectName) + ')';
+        html += '</div>';
+        bannerText.innerHTML = html;
+    }
+
+    loadPurchaseReceiptItems(prId);
+}
+
+function loadPurchaseReceiptItems(prId) {
+    if (!grConfig.receiptItemsUrl || !prId) return;
+    fetch(grConfig.receiptItemsUrl + '/' + prId, {
+        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+    })
+        .then(function (r) {
+            if (!r.ok) throw new Error('Gagal memuat item nota pembelian');
+            return r.json();
+        })
+        .then(function (data) {
+            const whSelect = document.getElementById('warehouseSelect');
+            if (data.warehouse_id && whSelect) {
+                whSelect.value = data.warehouse_id;
+                onUserWarehouseChange(whSelect);
+            }
+            if (data.supplier_name) {
+                setSupplierByName(data.supplier_name, data.supplier_id || '');
+            }
+
+            const tbody = document.getElementById('itemsBody');
+            if (tbody) tbody.innerHTML = '';
+            rowCount = 0;
+
+            const items = Array.isArray(data.items) ? data.items : [];
+            if (items.length === 0) {
+                checkEmptyState('Semua item Material/Alat pada nota ini sudah diterima.');
+                return;
+            }
+
+            items.forEach(function (item) {
+                const targetQty = item.qty_remaining > 0 ? item.qty_remaining : item.qty_ordered;
+                addRow(item.item_type || 'material', {
+                    item_type: item.item_type || 'material',
+                    material_id: item.material_id,
+                    tool_id: item.tool_id,
+                    purchase_receipt_item_id: item.purchase_receipt_item_id,
+                    name: item.material_name,
+                    custom_item_name: item.custom_item_name,
+                    custom_unit: item.custom_item_unit,
+                    unit: item.unit_abbr,
+                    quantity: targetQty,
+                    qty_shipped: targetQty,
+                    unit_price: item.unit_price,
+                    notes: item.notes,
+                });
+            });
+
+            if (typeof recalcAllRows === 'function') {
+                recalcAllRows();
+            }
+            checkAndUpdateWarehouseLock();
+        })
+        .catch(function (err) {
+            console.error(err);
+            alert('Gagal mengambil rincian item dari Nota Pembelian Harian.');
+        });
 }
 
 // ============================================================
@@ -2210,6 +2344,11 @@ function onMrSelectChange(mrId) {
 }
 
 function onPoSelectChange(poId) {
+    const dailyReceiptSel = document.getElementById('dailyReceiptSelect');
+    if (dailyReceiptSel && poId) {
+        dailyReceiptSel.value = '';
+    }
+
     const mrSelect = document.getElementById('mrSelect');
     const mrId = mrSelect ? mrSelect.value : null;
 
@@ -3017,10 +3156,18 @@ document.addEventListener('DOMContentLoaded', function () {
     const initialPoId = (typeof grConfig !== 'undefined' && grConfig.selectedPoId)
         ? grConfig.selectedPoId
         : (poSelect ? poSelect.value : '');
+    const initialPrId = (typeof grConfig !== 'undefined' && grConfig.selectedPurchaseReceiptId)
+        ? grConfig.selectedPurchaseReceiptId
+        : '';
 
     const vdSelect = document.getElementById('vendorDeliverySelect');
-    if (vdSelect && vdSelect.value) {
+    const dailyReceiptSel = document.getElementById('dailyReceiptSelect');
+    if (dailyReceiptSel && dailyReceiptSel.value) {
+        onDailyReceiptSelect(dailyReceiptSel);
+    } else if (vdSelect && vdSelect.value) {
         onVendorDeliverySelect(vdSelect);
+    } else if (initialPrId && typeof loadPurchaseReceiptItems === 'function') {
+        loadPurchaseReceiptItems(initialPrId);
     } else if (initialMrId && initialPoId && typeof loadMrItems === 'function') {
         if (mrSelect) mrSelect.value = initialMrId;
         if (poSelect) poSelect.value = initialPoId;

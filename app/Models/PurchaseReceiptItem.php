@@ -18,6 +18,7 @@ class PurchaseReceiptItem extends Model
         'item_name',
         'unit_name',
         'quantity',
+        'qty_received',
         'unit_price',
         'item_discount',
         'subtotal',
@@ -34,6 +35,7 @@ class PurchaseReceiptItem extends Model
         return match (strtolower($this->item_type ?? 'material')) {
             'alat'        => 'badge-warning',
             'konsumsi'    => 'badge-success',
+            'atk'         => 'badge-info',
             'operasional' => 'badge-info',
             default       => 'badge-primary',
         };
@@ -41,6 +43,7 @@ class PurchaseReceiptItem extends Model
 
     protected $casts = [
         'quantity'      => 'decimal:2',
+        'qty_received'  => 'decimal:2',
         'unit_price'    => 'decimal:2',
         'item_discount' => 'decimal:2',
         'subtotal'      => 'decimal:2',
@@ -54,5 +57,10 @@ class PurchaseReceiptItem extends Model
     public function material(): BelongsTo
     {
         return $this->belongsTo(Material::class);
+    }
+
+    public function goodsReceiptItems(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(GoodsReceiptItem::class, 'purchase_receipt_item_id');
     }
 }

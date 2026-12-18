@@ -127,8 +127,9 @@
                             <span class="text-xs text-slate-500 font-semibold">{{ $assignedProject->name }} ({{ $assignedProject->code ?? 'PRJ' }})</span>
                         @endif
                     </div>
-                    <div class="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white font-mono tracking-tight tabular-nums">
-                        Rp {{ number_format($metrics['total_operational_balance'] ?? 0, 0, ',', '.') }}
+                    @php $opBalA = (float) ($metrics['total_operational_balance'] ?? 0); @endphp
+                    <div class="text-3xl sm:text-4xl font-black {{ $opBalA < 0 ? 'text-rose-600' : 'text-slate-900 dark:text-white' }} font-mono tracking-tight tabular-nums">
+                        {{ ($opBalA < 0 ? '-Rp ' : 'Rp ') . number_format(abs($opBalA), 0, ',', '.') }}
                     </div>
                     <p class="text-xs text-slate-500 mt-1">Saldo aktif siap pakai untuk belanja nota harian lapangan</p>
                 </div>
@@ -394,8 +395,9 @@
                         <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
                             Total Kas Operasional Lapangan
                         </span>
-                        <div class="text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums mt-1">
-                            Rp {{ number_format($metrics['total_operational_balance'] ?? 0, 0, ',', '.') }}
+                        @php $opBalB = (float) ($metrics['total_operational_balance'] ?? 0); @endphp
+                        <div class="text-2xl sm:text-3xl font-bold {{ $opBalB < 0 ? 'text-rose-600' : 'text-slate-900' }} tabular-nums mt-1">
+                            {{ ($opBalB < 0 ? '-Rp ' : 'Rp ') . number_format(abs($opBalB), 0, ',', '.') }}
                         </div>
                         <p class="text-xs text-slate-500 mt-1 mb-0">
                             Total saldo aktif siap pakai di seluruh proyek &bull; {{ $metrics['instant_count'] ?? 0 }} transaksi instan terverifikasi (Rp {{ number_format($metrics['instant_verified_amount'] ?? 0, 0, ',', '.') }})
@@ -427,9 +429,10 @@
                                 <span class="text-[11px] font-mono text-slate-400 ml-2">{{ $prj->code ?? 'PRJ' }}</span>
                             </div>
 
+                            @php $prjBal = (float) $prj->operational_balance; @endphp
                             <div class="flex items-center gap-4 shrink-0">
-                                <span class="font-semibold tabular-nums {{ (float)$prj->operational_balance > 0 ? 'text-emerald-700' : 'text-slate-900' }}">
-                                    Rp {{ number_format($prj->operational_balance, 0, ',', '.') }}
+                                <span class="font-semibold tabular-nums {{ $prjBal > 0 ? 'text-emerald-700' : ($prjBal < 0 ? 'text-rose-600' : 'text-slate-900') }}">
+                                    {{ ($prjBal < 0 ? '-Rp ' : 'Rp ') . number_format(abs($prjBal), 0, ',', '.') }}
                                 </span>
                             </div>
                         </div>

@@ -40,7 +40,11 @@ class PurchaseReceiptController extends Controller
         }
 
         if ($request->payment_status) {
-            $query->where('payment_status', $request->payment_status);
+            if ($request->payment_status === 'deficit') {
+                $query->where('payment_status', 'paid')->where('balance_shortage', '>', 0);
+            } else {
+                $query->where('payment_status', $request->payment_status);
+            }
         }
 
         if ($request->date) {
@@ -65,6 +69,22 @@ class PurchaseReceiptController extends Controller
         }
 
         $receipts = $query->latest('receipt_date')->latest('id')->paginate(30)->withQueryString();
+
+        $receipts->getCollection()->transform(function ($item) {
+            $deficit = 0.0;
+            if ($item->payment_status === 'paid' && !$item->is_talangan && $item->settlement_source !== 'central_payment') {
+                if ((float) $item->balance_shortage > 0) {
+                    $deficit = min((float) $item->total_amount, (float) $item->balance_shortage);
+                } else {
+                    $bal = $this->calculateSingleReceiptBalances($item);
+                    if (($bal['saldoSisa'] ?? 0) < 0) {
+                        $deficit = min((float) $item->total_amount, abs((float) $bal['saldoSisa']));
+                    }
+                }
+            }
+            $item->computed_deficit = round($deficit, 2);
+            return $item;
+        });
 
         // Group per minggu, di dalamnya group per hari
         $groupedWeeks = $receipts->getCollection()->groupBy(function ($item) {
@@ -304,17 +324,11 @@ class PurchaseReceiptController extends Controller
             } elseif ($isTalangan) {
                 // Dana Talangan Pribadi: Saldo kas operasional proyek TIDAK DIPOTONG
                 $balanceAfter = $balanceBefore;
-            } elseif ($balanceBefore >= ($grandTotal - 0.001)) {
-                // Kas Operasional Proyek mencukupi: Memotong saldo kas operasional proyek (tidak boleh negatif)
-                $balanceAfter = max(0, round($balanceBefore - $grandTotal, 2));
-                $project->update(['operational_balance' => $balanceAfter]);
             } else {
-                // Saldo Kas tidak mencukupi: Simpan dengan status MENUNGGU SALDO tanpa memotong saldo kas
-                $balanceAfter = $balanceBefore;
-                $paymentStatus = 'waiting_balance';
-                $balanceShortage = round($grandTotal - $balanceBefore, 2);
-                $processedAt = null;
-                $processedBy = null;
+                // Kas Operasional Proyek: Memotong saldo kas operasional proyek langsung (diizinkan menjadi minus/defisit)
+                $balanceAfter = round($balanceBefore - $grandTotal, 2);
+                $balanceShortage = $balanceAfter < 0 ? round(abs($balanceAfter), 2) : 0;
+                $project->update(['operational_balance' => $balanceAfter]);
             }
 
             $imagePath = null;
@@ -412,10 +426,15 @@ class PurchaseReceiptController extends Controller
                 ]);
 
                 $formattedTotal = number_format($grandTotal, 0, ',', '.');
-                $formattedRem   = number_format($balanceAfter, 0, ',', '.');
+                $formattedRem   = ($balanceAfter < 0 ? '-Rp ' : 'Rp ') . number_format(abs($balanceAfter), 0, ',', '.');
 
-                $successMsg = "⚡ Nota Pembelian Harian berhasil dicatat & TERCATAT (Lunas)! Saldo kas operasional proyek '{$project->name}' otomatis terpotong Rp {$formattedTotal}. Sisa saldo: Rp {$formattedRem}.";
-                $flashType = 'success';
+                if ($balanceAfter < 0) {
+                    $successMsg = "⚡ Nota Pembelian Harian berhasil dicatat & TERCATAT (Lunas)! Saldo kas operasional proyek '{$project->name}' terpotong Rp {$formattedTotal} sehingga saldo menjadi defisit ({$formattedRem}).";
+                    $flashType = 'warning';
+                } else {
+                    $successMsg = "⚡ Nota Pembelian Harian berhasil dicatat & TERCATAT (Lunas)! Saldo kas operasional proyek '{$project->name}' otomatis terpotong Rp {$formattedTotal}. Sisa saldo: {$formattedRem}.";
+                    $flashType = 'success';
+                }
             }
 
             DB::commit();
@@ -983,13 +1002,7 @@ class PurchaseReceiptController extends Controller
             $project = Project::where('id', $receipt->project_id)->lockForUpdate()->firstOrFail();
             $balanceBefore = (float) $project->operational_balance;
 
-            if ($balanceBefore < ($amount - 0.001)) {
-                DB::rollBack();
-                $shortage = round($amount - $balanceBefore, 2);
-                return back()->with('error', 'Saldo kas proyek belum mencukupi untuk melunasi piutang! Saldo tersedia: Rp ' . number_format($balanceBefore, 0, ',', '.') . ', Nominal piutang: Rp ' . number_format($amount, 0, ',', '.') . ', Kekurangan: Rp ' . number_format($shortage, 0, ',', '.') . '.');
-            }
-
-            $balanceAfter = max(0, round($balanceBefore - $amount, 2));
+            $balanceAfter = round($balanceBefore - $amount, 2);
             $project->update(['operational_balance' => $balanceAfter]);
 
             $logNotes = 'Pelunasan Piutang Nota #' . $noNota . ($receipt->supplier_name ? ' - Toko: ' . $receipt->supplier_name : '');
@@ -1015,7 +1028,8 @@ class PurchaseReceiptController extends Controller
 
             DB::commit();
 
-            return back()->with('success', "Piutang Nota #{$noNota} berhasil dilunasi via Kas Proyek! Saldo kas dipotong Rp " . number_format($amount, 0, ',', '.') . '. Sisa saldo: Rp ' . number_format($balanceAfter, 0, ',', '.') . '.');
+            $formattedRem = ($balanceAfter < 0 ? '-Rp ' : 'Rp ') . number_format(abs($balanceAfter), 0, ',', '.');
+            return back()->with('success', "Piutang Nota #{$noNota} berhasil dilunasi via Kas Proyek! Saldo kas dipotong Rp " . number_format($amount, 0, ',', '.') . ". Sisa saldo: {$formattedRem}.");
         } catch (\Exception $e) {
             DB::rollBack();
             return back()->with('error', 'Gagal melunasi piutang nota: ' . $e->getMessage());
@@ -1090,6 +1104,13 @@ class PurchaseReceiptController extends Controller
     public function destroy(PurchaseReceipt $purchaseReceipt)
     {
         $this->authorize('delete purchase receipts');
+
+        $hasReceivedToWarehouse = $purchaseReceipt->items()->where('qty_received', '>', 0)->exists()
+            || $purchaseReceipt->goodsReceipts()->exists();
+
+        if ($hasReceivedToWarehouse) {
+            return back()->with('error', 'Nota Pembelian tidak dapat dihapus karena item Material/Alat pada nota ini sudah diproses ke Penerimaan Barang (Goods Receipt) gudang proyek.');
+        }
 
         DB::beginTransaction();
         try {

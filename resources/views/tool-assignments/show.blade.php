@@ -309,11 +309,6 @@
                                         @if($item->tool?->code)
                                         <code style="font-size:10px;background:#f1f5f9;padding:1px 5px;border-radius:4px;color:#475569;display:inline-block;">{{ $item->tool->code }}</code>
                                         @endif
-                                        @if($item->tool?->isOwnedByCentral())
-                                        <span class="badge" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;font-size:9.5px;padding:1px 5px;border-radius:4px;font-weight:600;">Milik Pusat</span>
-                                        @else
-                                        <span class="badge" style="background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;font-size:9.5px;padding:1px 5px;border-radius:4px;font-weight:600;">Milik Proyek</span>
-                                        @endif
                                     </div>
                                 </td>
                                 <td style="padding:8px 10px;font-size:11.5px;color:#475569;">

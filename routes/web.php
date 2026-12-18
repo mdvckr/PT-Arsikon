@@ -89,6 +89,7 @@ Route::middleware(['auth', 'auth.session', 'verified'])->group(function () {
     Route::get('/goods-receipts/scheduled-incoming', [GoodsReceiptController::class, 'getScheduledIncoming'])->name('goods-receipts.scheduledIncoming');
     Route::get('/goods-receipts/po-items/{purchaseOrder}', [GoodsReceiptController::class, 'getPoItems'])->name('goods-receipts.poItems');
     Route::get('/goods-receipts/mr-items/{materialRequest}', [GoodsReceiptController::class, 'getMrItems'])->name('goods-receipts.mrItems');
+    Route::get('/goods-receipts/receipt-items/{purchaseReceipt}', [GoodsReceiptController::class, 'getPurchaseReceiptItems'])->name('goods-receipts.receiptItems');
     Route::post('/goods-receipts/{goodsReceipt}/confirm', [GoodsReceiptController::class, 'confirm'])->name('goods-receipts.confirm');
     Route::get('/goods-receipts/{goodsReceipt}/print', [GoodsReceiptController::class, 'print'])->name('goods-receipts.print');
     Route::resource('goods-receipts', GoodsReceiptController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update', 'destroy']);

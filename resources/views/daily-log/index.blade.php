@@ -193,17 +193,17 @@
         {{-- ==================== 2. FILTER GUDANG & NAVIGASI TANGGAL ==================== --}}
         <div class="bg-white border border-[#e9e9e7] rounded-2xl p-4 sm:p-5 mb-5 shadow-xs">
             <form method="GET" action="{{ route('daily-log.index') }}" class="flex flex-col lg:flex-row items-stretch lg:items-end gap-3.5">
-                {{-- Gudang / Site Proyek --}}
+                {{-- Proyek --}}
                 <div class="flex-1 min-w-[240px]">
                     <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1.5">
-                        Gudang / Site Proyek
+                        Proyek
                     </label>
                     <div class="relative">
-                        <x-lucide-warehouse class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <x-lucide-building-2 class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <select name="warehouse_id" class="w-full h-11 pl-10 pr-8 rounded-xl bg-white border border-[#e2e2e0] text-[13px] font-medium text-slate-800 focus:outline-none focus:border-[#ea580c] focus:ring-2 focus:ring-[#ea580c]/20 transition cursor-pointer" onchange="this.form.submit()">
                             @foreach($warehouses as $wh)
                             <option value="{{ $wh->id }}" {{ $selectedWarehouse->id == $wh->id ? 'selected' : '' }}>
-                                {{ $wh->name }} {{ $wh->is_central ? '(Pusat)' : '(Proyek)' }}
+                                {{ $wh->project?->name ?? $wh->name }}
                             </option>
                             @endforeach
                         </select>

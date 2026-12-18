@@ -52,9 +52,17 @@ class ToolAssignmentController extends Controller
             });
         }
 
-        $loans = $query->latest()->paginate(20)->withQueryString();
+        $loans = $query->latest('assigned_at')->latest('id')->paginate(20)->withQueryString();
 
-        return view('tool-assignments.index', compact('loans'));
+        // Kelompokkan data peminjaman per minggu (Senin - Minggu) berdasarkan tanggal pinjam
+        $groupedLoans = $loans->getCollection()->groupBy(function ($loan) {
+            $date = $loan->assigned_at ? \Carbon\Carbon::parse($loan->assigned_at) : $loan->created_at;
+            return $date
+                ? $date->copy()->startOfWeek(\Carbon\Carbon::MONDAY)->format('Y-m-d')
+                : 'Tanpa Tanggal';
+        });
+
+        return view('tool-assignments.index', compact('loans', 'groupedLoans'));
     }
 
     public function create()

@@ -29,14 +29,6 @@
             </div>
         </div>
 
-        {{-- Sub Tab Navigasi PO Proyek --}}
-        <div class="flex items-center gap-2 border-b border-slate-200 pb-2">
-            <a href="{{ route('project-balance-requests.index', request()->only(['project_id'])) }}"
-               class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 bg-slate-900 text-white shadow-xs">
-                <x-lucide-hand-coins style="width:14px;height:14px;" /> Pengajuan Kas Saldo Proyek
-            </a>
-        </div>
-
         {{-- Alerts --}}
         @if(session('success'))
             <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center justify-between">
@@ -51,15 +43,19 @@
 
         {{-- Metric Summary Cards --}}
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 text-xs">
-            <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs">
+            @php
+                $projBalVal = (float) ($selectedProject->operational_balance ?? 0);
+                $isDeficitBal = $projBalVal < 0;
+            @endphp
+            <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border {{ $isDeficitBal ? 'border-rose-200 dark:border-rose-900/60' : 'border-slate-200/90 dark:border-slate-800' }} shadow-xs">
                 <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
-                    <x-lucide-wallet class="w-4 h-4 text-emerald-600" /> Sisa Saldo Kas Proyek
+                    <x-lucide-wallet class="w-4 h-4 {{ $isDeficitBal ? 'text-rose-600' : 'text-emerald-600' }}" /> Sisa Saldo Kas Proyek
                 </div>
-                <div class="text-xl sm:text-2xl font-black text-emerald-700 dark:text-emerald-400 mt-1.5 tabular-nums">
-                    Rp {{ number_format($selectedProject->operational_balance ?? 0, 0, ',', '.') }}
+                <div class="text-xl sm:text-2xl font-black {{ $isDeficitBal ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400' }} mt-1.5 tabular-nums">
+                    {{ $isDeficitBal ? '-Rp ' : 'Rp ' }}{{ number_format(abs($projBalVal), 0, ',', '.') }}
                 </div>
-                <div class="text-[11px] text-slate-400 mt-1">
-                    Sisa dana tunai di tangan pemegang kas proyek
+                <div class="text-[11px] {{ $isDeficitBal ? 'text-rose-600 font-medium' : 'text-slate-400' }} mt-1">
+                    {{ $isDeficitBal ? 'Defisit kas proyek — perlu pengajuan/top-up kas ke pusat' : 'Sisa dana tunai di tangan pemegang kas proyek' }}
                 </div>
             </div>
 

@@ -163,9 +163,8 @@
         </div>
     @endif
 
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-        <!-- Card Informasii Utama -->
-        <div class="md:col-span-2 card" style="padding:20px;">
+    <!-- Card Informasi Utama -->
+    <div class="card mb-4" style="padding:20px;">
             <h3 style="font-size:16px;font-weight:600;margin-bottom:16px;color:#1e293b;border-bottom:1px solid #f1f5f9;padding-bottom:10px;">
                 <x-lucide-info class="text-primary me-2" />Informasi Transaksi Nota
             </h3>
@@ -177,8 +176,15 @@
                 </div>
                 <div>
                     <span class="text-muted block text-xs">Status Pembayaran:</span>
+                    @php
+                        $isDeficitBadge = ($purchaseReceipt->payment_status === 'paid' && !$purchaseReceipt->is_talangan && (((float) $purchaseReceipt->balance_shortage > 0) || (isset($saldoSisa) && (float) $saldoSisa < 0)));
+                    @endphp
                     <div class="flex items-center gap-2 mt-1">
-                        @if($purchaseReceipt->payment_status === 'paid')
+                        @if($isDeficitBadge)
+                            <span class="badge" style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;font-weight:700;">
+                                <x-lucide-clock class="me-1" /> PIUTANG / DEFISIT KAS (Belum Lunas)
+                            </span>
+                        @elseif($purchaseReceipt->payment_status === 'paid')
                             <span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;font-weight:700;">
                                 <x-lucide-zap class="me-1" /> TERCATAT (Lunas{{ $purchaseReceipt->is_talangan ? ' - Talangan' : ($purchaseReceipt->settlement_source === 'central_payment' ? ' - Bayar Pusat' : ' - Kas Proyek') }})
                             </span>
@@ -223,43 +229,6 @@
                 <p class="text-sm italic text-gray-700" style="margin-top:2px;">"{{ $purchaseReceipt->notes }}"</p>
             </div>
             @endif
-        </div>
-
-        <!-- Card Bukti Nota Fisik -->
-        <div class="md:col-span-1 card" style="padding:20px;">
-            <h3 style="font-size:16px;font-weight:600;margin-bottom:16px;color:#1e293b;border-bottom:1px solid #f1f5f9;padding-bottom:10px;">
-                <x-lucide-camera class="text-info me-2" />Bukti Foto / Scan Nota
-            </h3>
-
-            @if($purchaseReceipt->image_path)
-                @php
-                    $isPdf = str_ends_with(strtolower($purchaseReceipt->image_path), '.pdf');
-                @endphp
-                @if($isPdf)
-                    <div class="text-center py-6">
-                        <x-lucide-file-text class="text-danger" style="font-size:48px;" />
-                        <p class="text-sm mt-2 text-muted">Dokumen Nota Format PDF</p>
-                        <a href="{{ route('purchase-receipts.file', $purchaseReceipt) }}" target="_blank" class="btn btn-primary btn-sm mt-3">
-                            <x-lucide-external-link class="me-1" /> Buka File PDF
-                        </a>
-                    </div>
-                @else
-                    <div class="text-center">
-                        <a href="{{ route('purchase-receipts.file', $purchaseReceipt) }}" target="_blank" title="Klik untuk memperbesar">
-                            <img src="{{ route('purchase-receipts.file', $purchaseReceipt) }}" alt="Foto Nota Fisik" class="rounded shadow-sm max-h-64 mx-auto hover:opacity-90 transition">
-                        </a>
-                        <a href="{{ route('purchase-receipts.file', $purchaseReceipt) }}" target="_blank" class="btn btn-light btn-xs mt-3 text-xs">
-                            <x-lucide-maximize-2 class="me-1" /> Lihat Ukuran Penuh
-                        </a>
-                    </div>
-                @endif
-            @else
-                <div class="text-center py-8 text-muted">
-                    <x-lucide-image class="text-gray-300 mb-2" style="font-size:36px;" />
-                    <p class="text-xs">Tidak ada bukti foto/scan nota yang diunggah.</p>
-                </div>
-            @endif
-        </div>
     </div>
 
     <!-- SECTION FINANSIAL & RIWAYAT PEMBAYARAN NOTA -->
@@ -274,8 +243,22 @@
         $pendingAmount = (float) $pendingPayments->sum('amount');
         
         $isPaid = ($purchaseReceipt->payment_status === 'paid');
-        $paidAmount = $isPaid ? ($verifiedAmount > 0 ? $verifiedAmount : $receiptTotal) : $verifiedAmount;
-        $remainingAmount = max(0.0, round($receiptTotal - $paidAmount, 2));
+        $deficitAmt = 0.0;
+        if ($isPaid && !$purchaseReceipt->is_talangan && $purchaseReceipt->settlement_source !== 'central_payment') {
+            if ((float) $purchaseReceipt->balance_shortage > 0) {
+                $deficitAmt = min($receiptTotal, (float) $purchaseReceipt->balance_shortage);
+            } elseif (isset($saldoSisa) && (float) $saldoSisa < 0) {
+                $deficitAmt = min($receiptTotal, abs((float) $saldoSisa));
+            }
+        }
+        $isDeficitReceipt = $isPaid && $deficitAmt > 0.001;
+
+        $paidAmount = $isDeficitReceipt
+            ? max(0.0, round($receiptTotal - $deficitAmt, 2))
+            : ($isPaid ? ($verifiedAmount > 0 ? $verifiedAmount : $receiptTotal) : $verifiedAmount);
+        $remainingAmount = $isDeficitReceipt
+            ? round($deficitAmt, 2)
+            : max(0.0, round($receiptTotal - $paidAmount, 2));
     @endphp
     <div class="card mb-4" style="padding:20px; border:1.5px solid #cbd5e1; background:#ffffff;">
         <div class="flex justify-between items-center mb-4 flex-wrap gap-3">
@@ -288,7 +271,11 @@
                 </p>
             </div>
             <div>
-                @if($isPaid || $remainingAmount <= 0)
+                @if($isDeficitReceipt)
+                    <span class="badge" style="background:#fef2f2; color:#b91c1c; font-size:11.5px; padding:6px 12px; border:1px solid #fecaca;">
+                        <x-lucide-clock class="me-1" /> Piutang / Defisit Kas (-Rp {{ number_format($deficitAmt, 0, ',', '.') }})
+                    </span>
+                @elseif($isPaid || $remainingAmount <= 0)
                     <span class="badge" style="background:#dcfce7; color:#15803d; font-size:11.5px; padding:6px 12px; border:1px solid #bbf7d0;">
                         <x-lucide-check-check class="me-1" /> Tagihan Nota Lunas
                     </span>
@@ -319,15 +306,30 @@
                     Rp {{ number_format($pendingAmount, 0, ',', '.') }}
                 </div>
             </div>
-            <div style="background:#ecfdf5; padding:12px; border-radius:8px; border:1px solid #a7f3d0; text-align:center;">
-                <div style="font-size:10.5px; font-weight:700; color:#065f46; text-transform:uppercase;">SISA TAGIHAN</div>
-                <div style="font-size:15px; font-weight:800; color:#059669; margin-top:4px;">
-                    Rp {{ number_format($remainingAmount, 0, ',', '.') }}
+            <div style="background:{{ $remainingAmount > 0 ? '#fef2f2' : '#ecfdf5' }}; padding:12px; border-radius:8px; border:1px solid {{ $remainingAmount > 0 ? '#fecaca' : '#a7f3d0' }}; text-align:center;">
+                <div style="font-size:10.5px; font-weight:700; color:{{ $remainingAmount > 0 ? '#991b1b' : '#065f46' }}; text-transform:uppercase;">{{ $isDeficitReceipt ? 'PIUTANG / DEFISIT KAS' : 'SISA TAGIHAN' }}</div>
+                <div style="font-size:15px; font-weight:800; color:{{ $remainingAmount > 0 ? '#b91c1c' : '#059669' }}; margin-top:4px;">
+                    {{ $isDeficitReceipt ? '-Rp ' : 'Rp ' }}{{ number_format($remainingAmount, 0, ',', '.') }}
                 </div>
             </div>
         </div>
 
-        @if($purchaseReceipt->payment_status === 'piutang')
+        @if($isDeficitReceipt)
+            <div style="background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;font-size:13px;border-radius:8px;padding:12px 16px;">
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                    <div>
+                        <x-lucide-circle-alert class="me-1 text-rose-600" /> Nota ini dicatat menggunakan <strong>Saldo Kas Operasional Proyek ({{ $purchaseReceipt->project?->name ?? $purchaseReceipt->project_name }})</strong>, namun saldo kas tidak mencukupi sehingga tercatat sebagai <strong>Piutang / Defisit Kas sebesar -Rp {{ number_format($deficitAmt, 0, ',', '.') }}</strong>. Kekurangan akan otomatis tertutup saat pengajuan/top-up kas dari pusat disetujui.
+                    </div>
+                    @if(isset($saldoAwal) && isset($saldoSisa))
+                    <div class="flex items-center gap-3 text-xs font-semibold bg-white px-3 py-1.5 rounded border border-rose-300 shadow-xs">
+                        <span>Saldo Awal: <strong class="text-blue-700">{{ ($saldoAwal < 0 ? '-Rp ' : 'Rp ') . number_format(abs($saldoAwal), 0, ',', '.') }}</strong></span>
+                        <span class="text-slate-400">→</span>
+                        <span>Sisa Saldo: <strong class="text-rose-700">{{ ($saldoSisa < 0 ? '-Rp ' : 'Rp ') . number_format(abs($saldoSisa), 0, ',', '.') }}</strong></span>
+                    </div>
+                    @endif
+                </div>
+            </div>
+        @elseif($purchaseReceipt->payment_status === 'piutang')
             <div style="background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;font-size:13px;border-radius:8px;padding:12px 16px;">
                 <x-lucide-clock class="me-1 text-rose-600" /> Nota ini dicatat sebagai <strong>Piutang (Tempo Toko)</strong> sebesar <strong>Rp {{ number_format($receiptTotal, 0, ',', '.') }}</strong>{{ $purchaseReceipt->due_date ? ' dengan jatuh tempo ' . $purchaseReceipt->due_date->format('d F Y') : '' }}. Saldo kas operasional proyek <strong>belum terpotong</strong> hingga nota dilunasi.
             </div>

@@ -102,8 +102,13 @@
     @endpush
 
     {{-- Breadcrumb Navigasi --}}
+    @php
+        $backIndexUrl = $goodsReceipt->purchase_receipt_id
+            ? route('goods-receipts.index', ['tab' => 'nota'])
+            : route('goods-receipts.index');
+    @endphp
     <div class="breadcrumb mb-3" style="font-size:12px;color:#64748b;">
-        <a href="{{ route('goods-receipts.index') }}" class="text-slate-500 hover:text-slate-800" style="text-decoration:none;">Logistik & Penerimaan</a>
+        <a href="{{ $backIndexUrl }}" class="text-slate-500 hover:text-slate-800" style="text-decoration:none;">Logistik & Penerimaan</a>
         <span class="breadcrumb-sep mx-1.5"><x-lucide-chevron-right style="width:12px;height:12px;display:inline;" /></span>
         <span class="font-semibold text-slate-800">{{ $goodsReceipt->receipt_number }}</span>
     </div>
@@ -111,7 +116,7 @@
     {{-- ── 1. Clean Header Hero Bar (Single Action Location) ── --}}
     <div class="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-sm mb-4 flex flex-wrap items-center justify-between gap-4">
         <div class="flex items-center gap-3.5 flex-wrap">
-            <a href="{{ route('goods-receipts.index') }}" class="btn btn-light border btn-sm text-slate-600 hover:text-slate-900 shadow-sm" style="border-radius:8px;padding:6px 12px;font-size:12px;font-weight:600;" title="Kembali ke Daftar Penerimaan">
+            <a href="{{ $backIndexUrl }}" class="btn btn-light border btn-sm text-slate-600 hover:text-slate-900 shadow-sm" style="border-radius:8px;padding:6px 12px;font-size:12px;font-weight:600;" title="Kembali ke Daftar Penerimaan">
                 <x-lucide-arrow-left class="me-1 w-4 h-4" /> Kembali
             </a>
             
@@ -270,19 +275,32 @@
                             <x-lucide-shopping-cart class="w-3.5 h-3.5 text-blue-600" />
                             #{{ $goodsReceipt->purchaseOrder->po_number }}
                         </a>
+                    @elseif($goodsReceipt->purchaseReceipt)
+                        <a href="{{ route('purchase-receipts.show', $goodsReceipt->purchaseReceipt) }}" class="inline-flex items-center gap-1 text-primary hover:text-blue-800" title="Buka Detail Nota Harian">
+                            <x-lucide-receipt class="w-3.5 h-3.5 text-orange-600" />
+                            #{{ $goodsReceipt->purchaseReceipt->receipt_number ?: 'NOTA-' . $goodsReceipt->purchaseReceipt->id }}
+                        </a>
                     @else
                         <span class="text-slate-400 font-medium text-xs">— Non-PO (Langsung) —</span>
                     @endif
                 </div>
                 <div class="gr-meta-sub">
-                    <span class="text-slate-500">PO Lapangan:</span>
-                    @if($linkedMr)
-                        <a href="{{ route('material-requests.show', $linkedMr) }}" class="font-semibold text-primary hover:text-blue-800 inline-flex items-center gap-1" title="Buka PO Lapangan">
-                            <x-lucide-clipboard-check class="w-3.5 h-3.5 text-blue-500" />
-                            #{{ $linkedMr->request_number }}
-                        </a>
+                    @if($goodsReceipt->purchaseReceipt)
+                        <span class="text-slate-500">Sumber:</span>
+                        <strong class="text-slate-700">Nota Pembelian Harian</strong>
+                        @if($goodsReceipt->purchaseReceipt->receipt_date)
+                            <span class="text-slate-400">({{ $goodsReceipt->purchaseReceipt->receipt_date->format('d/m/Y') }})</span>
+                        @endif
                     @else
-                        <span class="text-slate-400">—</span>
+                        <span class="text-slate-500">PO Lapangan:</span>
+                        @if($linkedMr)
+                            <a href="{{ route('material-requests.show', $linkedMr) }}" class="font-semibold text-primary hover:text-blue-800 inline-flex items-center gap-1" title="Buka PO Lapangan">
+                                <x-lucide-clipboard-check class="w-3.5 h-3.5 text-blue-500" />
+                                #{{ $linkedMr->request_number }}
+                            </a>
+                        @else
+                            <span class="text-slate-400">—</span>
+                        @endif
                     @endif
                 </div>
             </div>

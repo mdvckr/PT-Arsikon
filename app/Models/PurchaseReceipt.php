@@ -149,4 +149,9 @@ class PurchaseReceipt extends Model
     {
         return $this->hasMany(PurchaseReceiptItem::class);
     }
+
+    public function goodsReceipts(): HasMany
+    {
+        return $this->hasMany(GoodsReceipt::class, 'purchase_receipt_id');
+    }
 }

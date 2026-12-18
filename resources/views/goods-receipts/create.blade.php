@@ -1250,7 +1250,7 @@
                                         <option value="">— Pilih Vendor Pengirim yang Sedang Tiba di Gudang (1 Klik) —</option>
                                         @foreach($incomingVendorDeliveries as $delivery)
                                         @php
-                                            $isDelivSelected = (old('material_request_id', $selectedMrId ?? '') == ($delivery['mr_id'] ?? '') && (empty($selectedPoId) || $selectedPoId == ($delivery['po_id'] ?? '')));
+                                            $isDelivSelected = (empty($selectedPurchaseReceiptId) && old('material_request_id', $selectedMrId ?? '') == ($delivery['mr_id'] ?? '') && (empty($selectedPoId) || $selectedPoId == ($delivery['po_id'] ?? '')));
                                         @endphp
                                         <option value="{{ $delivery['id'] }}"
                                             data-po-id="{{ $delivery['po_id'] ?? '' }}"
@@ -1278,9 +1278,39 @@
                                 </div>
                             </div>
 
+                            {{-- Terpisah: Hubungkan Nota Pembelian Harian Proyek (Material / Alat) --}}
+                            @if(isset($dailyReceiptDeliveries) && $dailyReceiptDeliveries->isNotEmpty())
+                            <div class="form-field mb-2">
+                                <div class="label-with-badge">
+                                    <label class="erp-label mb-0" for="dailyReceiptSelect">
+                                        Atau dari Nota Pembelian Harian Proyek (Material / Alat)
+                                    </label>
+                                </div>
+                                <div class="input-icon-wrap">
+                                    <x-lucide-receipt class="input-icon" style="color:#ea580c;" />
+                                    <select id="dailyReceiptSelect" class="form-control" style="font-weight:600;" onchange="onDailyReceiptSelect(this)">
+                                        <option value="">— Pilih Nota Harian Proyek yang Akan Diterima —</option>
+                                        @foreach($dailyReceiptDeliveries as $dr)
+                                        <option value="{{ $dr['purchase_receipt_id'] }}"
+                                            data-pr-id="{{ $dr['purchase_receipt_id'] }}"
+                                            data-pr-number="{{ $dr['purchase_receipt_number'] }}"
+                                            data-supplier-id="{{ $dr['supplier_id'] ?? '' }}"
+                                            data-supplier-name="{{ $dr['supplier_name'] ?? '' }}"
+                                            data-warehouse-id="{{ $dr['warehouse_id'] ?? '' }}"
+                                            data-project="{{ $dr['project_name'] ?? '' }}"
+                                            {{ (string) old('purchase_receipt_id', $selectedPurchaseReceiptId ?? '') === (string) $dr['purchase_receipt_id'] ? 'selected' : '' }}>
+                                            {{ $dr['label'] }}
+                                        </option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
+                            @endif
+
                             {{-- Hidden inputs to bind Hubungkan PO Lapangan dan Hubungkan Purchase Order (PO) --}}
                             <input type="hidden" id="mrSelect" name="material_request_id" value="{{ old('material_request_id', $selectedMrId ?? '') }}">
                             <input type="hidden" id="poSelect" name="purchase_order_id" value="{{ old('purchase_order_id', $selectedPoId ?? '') }}">
+                            <input type="hidden" id="purchaseReceiptSelect" name="purchase_receipt_id" value="{{ old('purchase_receipt_id', $selectedPurchaseReceiptId ?? '') }}">
 
                             {{-- Grid 2 col for Supplier & Surat Jalan --}}
                             <div class="form-row-2col">
@@ -1529,10 +1559,12 @@
     var grConfig = {
         poItemsUrl:   '{{ url("/goods-receipts/po-items") }}',
         mrItemsUrl:   '{{ url("/goods-receipts/mr-items") }}',
+        receiptItemsUrl: '{{ url("/goods-receipts/receipt-items") }}',
         scheduledUrl: '{{ route("goods-receipts.scheduledIncoming") }}',
         today:        '{{ date("Y-m-d") }}',
         selectedMrId: '{{ old("material_request_id", $selectedMrId ?? "") }}',
-        selectedPoId: '{{ old("purchase_order_id", $selectedPoId ?? "") }}'
+        selectedPoId: '{{ old("purchase_order_id", $selectedPoId ?? "") }}',
+        selectedPurchaseReceiptId: '{{ old("purchase_receipt_id", $selectedPurchaseReceiptId ?? "") }}'
     };
 
     </script>

@@ -24,7 +24,7 @@ class GoodsReceiptController extends Controller
         $user        = auth()->user();
         $warehouseId = $request->warehouse_id ?? session('active_warehouse_id');
 
-        $query = GoodsReceipt::with(['supplier', 'warehouse', 'creator', 'purchaseOrder', 'materialRequest'])->withCount('items')
+        $query = GoodsReceipt::with(['supplier', 'warehouse', 'creator', 'purchaseOrder', 'materialRequest', 'purchaseReceipt'])->withCount('items')
             ->when($warehouseId, fn($q) => $q->where('warehouse_id', $warehouseId));
 
         // Batasi ke gudang yang boleh diakses user (kecuali Owner/Admin)
@@ -39,6 +39,7 @@ class GoodsReceiptController extends Controller
                   ->orWhere('invoice_number', 'like', "%{$request->search}%")
                   ->orWhereHas('purchaseOrder', fn($pq) => $pq->where('po_number', 'like', "%{$request->search}%"))
                   ->orWhereHas('materialRequest', fn($mq) => $mq->where('request_number', 'like', "%{$request->search}%"))
+                  ->orWhereHas('purchaseReceipt', fn($prq) => $prq->where('receipt_number', 'like', "%{$request->search}%"))
                   ->orWhereHas('supplier', fn($sq) => $sq->where('name', 'like', "%{$request->search}%"));
             });
         }
@@ -47,17 +48,34 @@ class GoodsReceiptController extends Controller
             $query->where('status', $request->status);
         }
 
-        $receipts   = $query->latest()->paginate(15)->withQueryString();
+        $receipts = (clone $query)->whereNull('purchase_receipt_id')
+            ->latest()
+            ->paginate(15, ['*'], 'page')
+            ->withQueryString();
+
+        $dailyReceipts = (clone $query)->whereNotNull('purchase_receipt_id')
+            ->latest()
+            ->paginate(15, ['*'], 'nota_page')
+            ->withQueryString();
+
         $warehouses = $this->accessibleWarehouses();
 
         // Kelompokkan data per minggu (MONDAY start) berdasarkan created_at
-        $groupedReceipts = $receipts->getCollection()->groupBy(function ($r) {
-            return $r->created_at
-                ? $r->created_at->copy()->startOfWeek(\Carbon\Carbon::MONDAY)->format('Y-m-d')
-                : 'Tanpa Tanggal';
-        });
+        $groupByWeek = function ($collection) {
+            return $collection->groupBy(function ($r) {
+                return $r->created_at
+                    ? $r->created_at->copy()->startOfWeek(\Carbon\Carbon::MONDAY)->format('Y-m-d')
+                    : 'Tanpa Tanggal';
+            });
+        };
 
-        return view('goods-receipts.index', compact('receipts', 'warehouses', 'warehouseId', 'groupedReceipts'));
+        $groupedReceipts      = $groupByWeek($receipts->getCollection());
+        $groupedDailyReceipts = $groupByWeek($dailyReceipts->getCollection());
+
+        return view('goods-receipts.index', compact(
+            'receipts', 'warehouses', 'warehouseId', 'groupedReceipts',
+            'dailyReceipts', 'groupedDailyReceipts'
+        ));
     }
 
     // ── Create ────────────────────────────────────────────────────────────
@@ -256,26 +274,80 @@ class GoodsReceiptController extends Controller
                 })->take(3)->implode(', ');
 
                 $incomingVendorDeliveries->push([
-                    'id'                 => 'mr_' . $mr->id,
-                    'po_id'              => null,
-                    'po_number'          => null,
-                    'mr_id'              => $mr->id,
-                    'mr_number'          => $mr->request_number,
-                    'supplier_id'        => null,
-                    'supplier_name'      => 'Pengadaan Langsung Lapangan',
-                    'warehouse_id'       => $wh?->id,
-                    'warehouse_name'     => $wh?->name,
-                    'project_name'       => $projectName,
-                    'is_central'         => (bool) ($wh?->is_central ?? false),
-                    'items_count'        => $unreceivedItems->count(),
-                    'items_summary'      => $itemsSummary,
-                    'label'              => "📋 Pengadaan Lapangan — PO Lapangan #{$mr->request_number} • {$projectName} [{$itemsSummary}]",
+                    'id'                      => 'mr_' . $mr->id,
+                    'po_id'                   => null,
+                    'po_number'               => null,
+                    'mr_id'                   => $mr->id,
+                    'mr_number'               => $mr->request_number,
+                    'purchase_receipt_id'     => null,
+                    'purchase_receipt_number' => null,
+                    'supplier_id'             => null,
+                    'supplier_name'           => 'Pengadaan Langsung Lapangan',
+                    'warehouse_id'            => $wh?->id,
+                    'warehouse_name'          => $wh?->name,
+                    'project_name'            => $projectName,
+                    'is_central'              => (bool) ($wh?->is_central ?? false),
+                    'items_count'             => $unreceivedItems->count(),
+                    'items_summary'           => $itemsSummary,
+                    'label'                   => "📋 Pengadaan Lapangan — PO Lapangan #{$mr->request_number} • {$projectName} [{$itemsSummary}]",
+                ]);
+            }
+        }
+
+        // Nota Pembelian Harian Proyek yang memiliki item Material / Alat belum diterima gudang proyek (terpisah dari PO/MR)
+        $dailyReceiptDeliveries = collect();
+        $accessibleProjectIds = $warehouses->pluck('project_id')->filter()->unique()->values();
+        if ($accessibleProjectIds->isNotEmpty()) {
+            $pendingDailyReceipts = \App\Models\PurchaseReceipt::with([
+                'project.warehouses',
+                'supplier',
+                'items' => function ($iq) {
+                    $iq->whereRaw("LOWER(COALESCE(item_type, 'material')) IN ('material', 'alat')")
+                       ->whereRaw('(quantity - COALESCE(qty_received, 0)) > 0');
+                },
+            ])
+                ->whereIn('project_id', $accessibleProjectIds)
+                ->whereHas('items', function ($iq) {
+                    $iq->whereRaw("LOWER(COALESCE(item_type, 'material')) IN ('material', 'alat')")
+                       ->whereRaw('(quantity - COALESCE(qty_received, 0)) > 0');
+                })
+                ->latest('receipt_date')
+                ->latest('id')
+                ->get();
+
+            foreach ($pendingDailyReceipts as $pr) {
+                if ($pr->items->isEmpty()) {
+                    continue;
+                }
+                $projWh = $warehouses->firstWhere('project_id', $pr->project_id) ?? $pr->project?->warehouses?->first();
+                $noNota = $pr->receipt_number ?: "NOTA-{$pr->id}";
+                $supName = $pr->supplier_name ?: ($pr->supplier?->name ?? 'Toko / Pembelian Lapangan');
+                $projectName = $pr->project?->name ?? ($pr->project_name ?? 'Proyek');
+                $itemsSummary = $pr->items->map(function ($it) {
+                    $rem = max(0, (float)$it->quantity - (float)($it->qty_received ?? 0));
+                    $nm = $it->item_name ?: ($it->material_name ?: 'Item');
+                    return "{$nm} (Sisa " . format_quantity($rem) . ')';
+                })->take(3)->implode(', ');
+
+                $dailyReceiptDeliveries->push([
+                    'id'                      => $pr->id,
+                    'purchase_receipt_id'     => $pr->id,
+                    'purchase_receipt_number' => $noNota,
+                    'supplier_id'             => $pr->supplier_id,
+                    'supplier_name'           => $supName,
+                    'warehouse_id'            => $projWh?->id,
+                    'warehouse_name'          => $projWh?->name,
+                    'project_name'            => $projectName,
+                    'items_count'             => $pr->items->count(),
+                    'items_summary'           => $itemsSummary,
+                    'label'                   => "#{$noNota} — {$supName} • {$projectName} [{$itemsSummary}]",
                 ]);
             }
         }
 
         $selectedMrId = $request->query('material_request_id') ?? $request->query('from_mr_id');
         $selectedPoId = $request->query('purchase_order_id');
+        $selectedPurchaseReceiptId = $request->query('purchase_receipt_id');
 
         $materialCategories = \App\Models\Category::where('type', 'material')->orderBy('name')->get();
         $toolCategories = \App\Models\Category::where('type', 'tool')->orderBy('name')->get();
@@ -317,9 +389,9 @@ class GoodsReceiptController extends Controller
 
         return view('goods-receipts.create', compact(
             'suppliers', 'warehouses', 'materials', 'materialsJson', 'tools', 'toolsJson',
-            'purchaseOrders', 'materialRequests', 'inTransitDistributions', 'selectedMrId', 'selectedPoId',
+            'purchaseOrders', 'materialRequests', 'inTransitDistributions', 'selectedMrId', 'selectedPoId', 'selectedPurchaseReceiptId',
             'materialCategories', 'toolCategories', 'units', 'unitsJson', 'existingMaterialGroups', 'existingToolGroups',
-            'allMaterialGroups', 'allToolGroups', 'incomingVendorDeliveries'
+            'allMaterialGroups', 'allToolGroups', 'incomingVendorDeliveries', 'dailyReceiptDeliveries'
         ));
     }
 
@@ -492,6 +564,67 @@ class GoodsReceiptController extends Controller
             'mr_number'           => $linkedMr?->request_number,
             'project_name'        => $linkedMr?->toWarehouse?->project?->name ?? $linkedMr?->toWarehouse?->name,
             'items'               => $items,
+        ]);
+    }
+
+    // ── AJAX: Load Items dari Nota Pembelian Harian (Material / Alat) ─────
+
+    public function getPurchaseReceiptItems(\App\Models\PurchaseReceipt $purchaseReceipt)
+    {
+        $this->authorize('create goods receipts');
+
+        $purchaseReceipt->load([
+            'project.warehouses',
+            'supplier',
+            'items.material.unit',
+            'items.material.category',
+        ]);
+
+        $accessibleWarehouses = $this->accessibleWarehouses();
+        $projWh = $accessibleWarehouses->firstWhere('project_id', $purchaseReceipt->project_id)
+            ?? $purchaseReceipt->project?->warehouses?->first();
+
+        $items = $purchaseReceipt->items
+            ->filter(function ($item) {
+                $type = strtolower(trim($item->item_type ?? 'material'));
+                if (!in_array($type, ['material', 'alat'], true)) {
+                    return false;
+                }
+                $remaining = max(0, (float) $item->quantity - (float) ($item->qty_received ?? 0));
+                return $remaining > 0;
+            })
+            ->map(function ($item) use ($purchaseReceipt) {
+                $isTool = strtolower(trim($item->item_type ?? 'material')) === 'alat';
+                $remaining = max(0, (float) $item->quantity - (float) ($item->qty_received ?? 0));
+                $rawName = $item->item_name ?: ($item->material_name ?: 'Item Nota');
+
+                return [
+                    'purchase_receipt_item_id' => $item->id,
+                    'purchase_receipt_id'      => $purchaseReceipt->id,
+                    'item_type'                => $isTool ? 'tool' : 'material',
+                    'material_id'              => $isTool ? null : $item->material_id,
+                    'tool_id'                  => null,
+                    'material_name'            => $rawName,
+                    'custom_item_name'         => $rawName,
+                    'custom_item_unit'         => $item->unit_name ?: ($item->material?->unit?->code ?? ($isTool ? 'UNIT' : 'pcs')),
+                    'unit_abbr'                => $item->unit_name ?: ($item->material?->unit?->code ?? ($isTool ? 'UNIT' : 'pcs')),
+                    'qty_ordered'              => (float) $item->quantity,
+                    'qty_received'             => (float) ($item->qty_received ?? 0),
+                    'qty_remaining'            => $remaining,
+                    'unit_price'               => (float) $item->unit_price,
+                    'notes'                    => $item->notes,
+                ];
+            })->values();
+
+        return response()->json([
+            'purchase_receipt_id'     => $purchaseReceipt->id,
+            'purchase_receipt_number' => $purchaseReceipt->receipt_number ?: "NOTA-{$purchaseReceipt->id}",
+            'supplier_id'             => $purchaseReceipt->supplier_id,
+            'supplier_name'           => $purchaseReceipt->supplier_name ?: ($purchaseReceipt->supplier?->name ?? 'Toko / Pembelian Lapangan'),
+            'warehouse_id'            => $projWh?->id,
+            'warehouse_name'          => $projWh?->name,
+            'project_name'            => $purchaseReceipt->project?->name ?? $purchaseReceipt->project_name,
+            'items'                   => $items,
         ]);
     }
 
@@ -862,6 +995,7 @@ class GoodsReceiptController extends Controller
         $validated = $request->validate([
             'purchase_order_id'              => 'nullable|exists:purchase_orders,id',
             'material_request_id'            => 'nullable|exists:material_requests,id',
+            'purchase_receipt_id'            => 'nullable|exists:purchase_receipts,id',
             'supplier_id'                    => 'required|exists:suppliers,id',
             'supplier_name'                  => 'nullable|string|max:255',
             'warehouse_id'                   => 'required|exists:warehouses,id',
@@ -886,6 +1020,7 @@ class GoodsReceiptController extends Controller
             'items.*.condition'              => 'nullable|in:good,damaged,reject',
             'items.*.purchase_order_item_id' => 'nullable|exists:purchase_order_items,id',
             'items.*.material_request_item_id'=> 'nullable|exists:material_request_items,id',
+            'items.*.purchase_receipt_item_id'=> 'nullable|exists:purchase_receipt_items,id',
             'items.*.po_delivery_schedule_id'=> 'nullable|exists:po_delivery_schedules,id',
             'items.*.quantity'               => 'required|numeric|min:0.01',
             'items.*.qty_shipped'            => 'nullable|numeric|min:0',
@@ -945,8 +1080,9 @@ class GoodsReceiptController extends Controller
         $goodsReceipt->load([
             'supplier', 'warehouse', 'creator', 'receivedBy',
             'confirmedBy', 'purchaseOrder', 'materialRequest.toWarehouse.project',
+            'purchaseReceipt.project',
             'items.material.unit', 'items.material.category',
-            'items.tool.category', 'items.materialRequestItem',
+            'items.tool.category', 'items.materialRequestItem', 'items.purchaseReceiptItem',
         ]);
 
         return view('goods-receipts.show', compact('goodsReceipt'));

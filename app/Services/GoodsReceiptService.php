@@ -95,6 +95,7 @@ class GoodsReceiptService {
                 'receipt_number'      => GoodsReceipt::generateReceiptNumber(),
                 'purchase_order_id'   => $validated['purchase_order_id'] ?? null,
                 'material_request_id' => $mrId,
+                'purchase_receipt_id' => $validated['purchase_receipt_id'] ?? null,
                 'supplier_id'         => $validated['supplier_id'],
                 'supplier_name'       => $supplierName,
                 'warehouse_id'        => $validated['warehouse_id'],
@@ -196,6 +197,7 @@ class GoodsReceiptService {
                     'item_type'                => $isTool ? 'tool' : 'material',
                     'purchase_order_item_id'   => $poItemId,
                     'material_request_item_id' => $mrItemId,
+                    'purchase_receipt_item_id' => $item['purchase_receipt_item_id'] ?? null,
                     'po_delivery_schedule_id'  => $item['po_delivery_schedule_id'] ?? null,
                     'stage_reference'          => $item['stage_reference'] ?? null,
                     'material_id'              => $materialId,
@@ -342,6 +344,7 @@ class GoodsReceiptService {
                     'item_type'                => $isTool ? 'tool' : 'material',
                     'purchase_order_item_id'   => $poItemId,
                     'material_request_item_id' => $mrItemId,
+                    'purchase_receipt_item_id' => $item['purchase_receipt_item_id'] ?? null,
                     'po_delivery_schedule_id'  => $item['po_delivery_schedule_id'] ?? null,
                     'stage_reference'          => $item['stage_reference'] ?? null,
                     'material_id'              => $materialId,
@@ -686,6 +689,13 @@ class GoodsReceiptService {
                         if ($mrItem->material_request_id) {
                             $mrToRecalculate->push($mrItem->material_request_id);
                         }
+                    }
+                }
+
+                if ($item->purchase_receipt_item_id && (float) $item->qty_received > 0) {
+                    $prItem = \App\Models\PurchaseReceiptItem::where('id', $item->purchase_receipt_item_id)->lockForUpdate()->first();
+                    if ($prItem) {
+                        $prItem->increment('qty_received', (float) $item->qty_received);
                     }
                 }
             }
