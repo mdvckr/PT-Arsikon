@@ -295,109 +295,124 @@
         </div>
     @else
     @if($canViewPrice)
-    <!-- SECTION FINANSIAL & PEMBAYARAN PO (Nilai Sah, Nilai Tertahan, Status Bayar) -->
+    <!-- SECTION FINANSIAL & PEMBAYARAN PO -->
     @php
-        $poNilaiSah = (float) $purchaseOrder->nilai_sah;
         $poVerifiedPaid = (float) $purchaseOrder->verified_payment_amount;
-        $poPendingPaid = (float) $purchaseOrder->pending_payment_amount;
-        $poPayableRemaining = (float) $purchaseOrder->payable_remaining_amount;
+        $poDirectPaid   = max((float) ($purchaseOrder->dp_amount ?? 0), (float) ($purchaseOrder->paid_amount ?? 0));
+        $poTotalPaid    = $purchaseOrder->payment_condition === 'paid'
+            ? $poTotalVal
+            : max($poDirectPaid, $poVerifiedPaid);
+        $poRemainingDebt = $purchaseOrder->payment_condition === 'paid'
+            ? 0.0
+            : max(0.0, $poTotalVal - $poTotalPaid);
         $withheldData = $purchaseOrder->withheld_summary;
         $poTotalWithheld = (float) $withheldData['total_withheld'];
-        $hasConfirmedGr = $purchaseOrder->hasConfirmedGoodsReceipt();
-        $hasPayableProof = $purchaseOrder->hasPayableProof();
+
+        $payStatusLabel = match ($purchaseOrder->payment_condition) {
+            'paid'  => 'Lunas',
+            'dp'    => 'Sudah DP',
+            default => 'Belum Dibayar',
+        };
+        $payStatusColor = match ($purchaseOrder->payment_condition) {
+            'paid'  => '#15803d',
+            'dp'    => '#d97706',
+            default => '#b91c1c',
+        };
+        $payStatusBg = match ($purchaseOrder->payment_condition) {
+            'paid'  => '#f0fdf4',
+            'dp'    => '#fffbeb',
+            default => '#fef2f2',
+        };
+        $payStatusBorder = match ($purchaseOrder->payment_condition) {
+            'paid'  => '#bbf7d0',
+            'dp'    => '#fde68a',
+            default => '#fecaca',
+        };
     @endphp
-    <div class="card mb-6" style="padding:20px; border:1.5px solid #cbd5e1; background:#ffffff;">
-        <div class="flex justify-between items-center mb-4 flex-wrap gap-3">
+    <div class="mb-6" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:10px; overflow:hidden;">
+        <div class="flex justify-between items-center flex-wrap gap-3" style="padding:16px 20px; border-bottom:1px solid #e2e8f0;">
             <div>
-                <h3 style="font-size:16px; font-weight:700; color:#0f172a;" class="flex items-center gap-2">
-                    <x-lucide-coins class="text-primary" /> Ringkasan Finansial & Nilai Sah Tagihan PO
+                <h3 style="font-size:15px; font-weight:700; color:#0f172a; margin:0;">
+                    Ringkasan Pembayaran PO
                 </h3>
-                <p class="text-muted" style="font-size:12.5px; margin-top:2px;">
-                    Pembayaran tagihan dihitung berdasarkan nilai sah barang yang telah diterima di gudang (GR) atau bukti nota fisik lapangan.
+                <p style="font-size:12px; color:#64748b; margin:2px 0 0;">
+                    Status pelunasan tagihan Purchase Order ke supplier.
                 </p>
             </div>
-            <div>
-                @php
-                    $canSettlePo = auth()->user()
-                        && !auth()->user()->hasRole('Owner')
-                        && !auth()->user()->hasAnyRole(['Admin Pengadaan Proyek'])
-                        && (
-                            auth()->user()->can('approve purchase orders')
-                            || auth()->user()->can('edit purchase orders')
-                            || auth()->user()->hasAnyRole(['Admin Pusat', 'Admin', 'admin_pusat', 'Admin Pengadaan'])
-                        );
-                    $poSupplierDebt = (float) $purchaseOrder->supplier_debt_amount;
-                @endphp
-
-                @if($purchaseOrder->payment_condition === 'paid')
-                    <span class="badge" style="background:#dcfce7; color:#15803d; font-size:11.5px; padding:6px 12px; border:1px solid #bbf7d0;">
-                        <x-lucide-check-check class="me-1" /> Status Pembayaran: Lunas
-                    </span>
-                @elseif($purchaseOrder->status !== 'cancelled' && $canSettlePo)
-                    <button type="button" onclick="document.getElementById('poSettleModal').style.display='flex'" class="btn btn-primary" style="font-size:12.5px; font-weight:700; padding:7px 14px; border-radius:6px;">
+            <div style="display:flex; align-items:center; gap:8px;">
+                <span style="display:inline-flex; align-items:center; padding:4px 10px; border-radius:6px; font-size:12px; font-weight:600; background:{{ $payStatusBg }}; color:{{ $payStatusColor }}; border:1px solid {{ $payStatusBorder }};">
+                    {{ $payStatusLabel }}
+                </span>
+                @if($purchaseOrder->payment_condition !== 'paid' && $purchaseOrder->status !== 'cancelled' && $canSettlePo)
+                    <button type="button" onclick="document.getElementById('poSettleModal').style.display='flex'" class="btn btn-primary" style="font-size:12px; font-weight:600; padding:6px 14px; border-radius:6px;">
                         <x-lucide-credit-card class="me-1" /> Lunasi Pembayaran
                     </button>
-                @else
-                    <span class="badge badge-{{ $purchaseOrder->payment_condition_color }}" style="font-size:11.5px; padding:6px 12px;">
-                        {{ $purchaseOrder->payment_condition_label }}
-                    </span>
                 @endif
             </div>
         </div>
 
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px; margin-bottom:16px;">
-            <div style="background:#f8fafc; padding:12px; border-radius:8px; border:1px solid #e2e8f0; text-align:center;">
-                <div style="font-size:10.5px; font-weight:700; color:#64748b; text-transform:uppercase;">TOTAL NILAI PO</div>
-                <div style="font-size:15px; font-weight:800; color:#0f172a; margin-top:4px;">
-                    Rp {{ number_format($purchaseOrder->total_amount, 0, ',', '.') }}
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); background:#ffffff;">
+            <div style="padding:16px 20px; border-right:1px solid #f1f5f9;">
+                <div style="font-size:11px; font-weight:600; color:#64748b; text-transform:uppercase; letter-spacing:0.03em;">Status Pembayaran</div>
+                <div style="font-size:15px; font-weight:700; color:{{ $payStatusColor }}; margin-top:4px;">
+                    {{ $payStatusLabel }}
+                </div>
+                <div style="font-size:11.5px; color:#64748b; margin-top:2px;">
+                    @if($purchaseOrder->payment_condition === 'paid')
+                        Seluruh tagihan sudah dilunasi
+                    @elseif($purchaseOrder->payment_condition === 'dp')
+                        Baru dibayar sebagian (DP)
+                    @else
+                        Belum ada pembayaran tercatat
+                    @endif
                 </div>
             </div>
-            <div style="background:#eff6ff; padding:12px; border-radius:8px; border:1px solid #bfdbfe; text-align:center;">
-                <div style="font-size:10.5px; font-weight:700; color:#1e40af; text-transform:uppercase;">NILAI SAH SAAT INI</div>
-                <div style="font-size:15px; font-weight:800; color:#1d4ed8; margin-top:4px;">
-                    Rp {{ number_format($poNilaiSah, 0, ',', '.') }}
+
+            <div style="padding:16px 20px; border-right:1px solid #f1f5f9;">
+                <div style="font-size:11px; font-weight:600; color:#64748b; text-transform:uppercase; letter-spacing:0.03em;">Total Nilai PO</div>
+                <div style="font-size:16px; font-weight:700; color:#0f172a; margin-top:4px; font-variant-numeric:tabular-nums;">
+                    Rp {{ number_format($poTotalVal, 0, ',', '.') }}
+                </div>
+                <div style="font-size:11.5px; color:#64748b; margin-top:2px;">
+                    Total nilai pesanan
                 </div>
             </div>
-            <div style="background:#f0fdf4; padding:12px; border-radius:8px; border:1px solid #bbf7d0; text-align:center;">
-                <div style="font-size:10.5px; font-weight:700; color:#166534; text-transform:uppercase;">SUDAH DIBAYAR</div>
-                <div style="font-size:15px; font-weight:800; color:#15803d; margin-top:4px;">
-                    Rp {{ number_format($poVerifiedPaid, 0, ',', '.') }}
+
+            <div style="padding:16px 20px; border-right:1px solid #f1f5f9;">
+                <div style="font-size:11px; font-weight:600; color:#64748b; text-transform:uppercase; letter-spacing:0.03em;">Sudah Dibayar / DP</div>
+                <div style="font-size:16px; font-weight:700; color:#0f172a; margin-top:4px; font-variant-numeric:tabular-nums;">
+                    Rp {{ number_format($poTotalPaid, 0, ',', '.') }}
+                </div>
+                <div style="font-size:11.5px; color:#64748b; margin-top:2px;">
+                    {{ $purchaseOrder->payment_condition === 'dp' ? 'Uang muka / pembayaran masuk' : ($purchaseOrder->payment_condition === 'paid' ? 'Terbayar penuh' : 'Belum ada pembayaran') }}
                 </div>
             </div>
-            <div style="background:#fffbeb; padding:12px; border-radius:8px; border:1px solid #fde68a; text-align:center;">
-                <div style="font-size:10.5px; font-weight:700; color:#b45309; text-transform:uppercase;">PENDING VERIFIKASI</div>
-                <div style="font-size:15px; font-weight:800; color:#d97706; margin-top:4px;">
-                    Rp {{ number_format($poPendingPaid, 0, ',', '.') }}
+
+            <div style="padding:16px 20px;">
+                <div style="font-size:11px; font-weight:600; color:#64748b; text-transform:uppercase; letter-spacing:0.03em;">Sisa Tagihan</div>
+                <div style="font-size:16px; font-weight:700; color:{{ $poRemainingDebt > 0 ? '#b91c1c' : '#15803d' }}; margin-top:4px; font-variant-numeric:tabular-nums;">
+                    Rp {{ number_format($poRemainingDebt, 0, ',', '.') }}
                 </div>
-            </div>
-            <div style="background:#ecfdf5; padding:12px; border-radius:8px; border:1px solid #a7f3d0; text-align:center;">
-                <div style="font-size:10.5px; font-weight:700; color:#065f46; text-transform:uppercase;">SISA BISA DIBAYAR</div>
-                <div style="font-size:15px; font-weight:800; color:#059669; margin-top:4px;">
-                    Rp {{ number_format($poPayableRemaining, 0, ',', '.') }}
-                </div>
-            </div>
-            <div style="background:#fef2f2; padding:12px; border-radius:8px; border:1px solid #fecaca; text-align:center;">
-                <div style="font-size:10.5px; font-weight:700; color:#991b1b; text-transform:uppercase;">NILAI TERTAHAN</div>
-                <div style="font-size:15px; font-weight:800; color:#b91c1c; margin-top:4px;">
-                    Rp {{ number_format($poTotalWithheld, 0, ',', '.') }}
+                <div style="font-size:11.5px; color:#64748b; margin-top:2px;">
+                    {{ $poRemainingDebt > 0 ? 'Perlu dilunasi ke supplier' : 'Tidak ada sisa tagihan' }}
                 </div>
             </div>
         </div>
 
-        @if(!empty($withheldData['items']))
-            <div class="mt-3" style="background:#fff5f5; border:1px solid #fed7d7; border-radius:8px; padding:12px 14px;">
-                <div style="font-size:12px; font-weight:700; color:#991b1b; margin-bottom:6px;" class="flex items-center gap-1">
-                    <x-lucide-circle-alert /> Rincian Nilai Tertahan (Unresolved / Rusak / Tanggungan Vendor / Belum Tiba):
+        @if(!empty($withheldData['items']) && !auth()->user()?->hasRole('Admin Pengadaan'))
+            <div style="padding:14px 20px; background:#f8fafc; border-top:1px solid #e2e8f0;">
+                <div style="font-size:11.5px; font-weight:700; color:#991b1b; margin-bottom:8px; text-transform:uppercase; letter-spacing:0.03em;">
+                    Rincian Nilai Tertahan (Unresolved / Rusak / Belum Tiba)
                 </div>
                 <div style="display:flex; flex-direction:column; gap:6px;">
                     @foreach($withheldData['items'] as $wh)
-                        <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; padding:4px 0; border-bottom:1px dashed #fecaca;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; padding:4px 0; border-bottom:1px dashed #e2e8f0;">
                             <div>
-                                <strong>{{ $wh['item_name'] }}</strong>
+                                <strong style="color:#0f172a;">{{ $wh['item_name'] }}</strong>
                                 <span class="text-muted">({{ format_quantity($wh['qty']) }} {{ $wh['unit'] }})</span>
-                                &mdash; <span style="color:#7f1d1d;">{{ $wh['reason'] }}</span>
+                                &mdash; <span style="color:#64748b;">{{ $wh['reason'] }}</span>
                             </div>
-                            <div style="font-weight:700; color:#b91c1c;">
+                            <div style="font-weight:600; color:#b91c1c; font-variant-numeric:tabular-nums;">
                                 Rp {{ number_format($wh['value'], 0, ',', '.') }}
                             </div>
                         </div>
@@ -408,10 +423,10 @@
 
         {{-- Tabel Riwayat Pembayaran --}}
         @if($purchaseOrder->payments && $purchaseOrder->payments->count() > 0)
-            <div class="mt-4 pt-3" style="border-top:1px solid #e2e8f0;">
-                <h4 style="font-size:13.5px; font-weight:700; color:#334155; margin-bottom:10px;">
-                    <x-lucide-history class="me-1" /> Riwayat Pembayaran PO:
-                </h4>
+            <div style="padding:16px 20px; border-top:1px solid #e2e8f0;">
+                <div style="font-size:12px; font-weight:700; color:#334155; margin-bottom:10px; text-transform:uppercase; letter-spacing:0.03em;">
+                    Riwayat Pembayaran PO
+                </div>
                 <div class="table-wrap">
                     <table class="data-table" style="background:#fff; font-size:12px;">
                         <thead>
@@ -453,90 +468,79 @@
     @endif
 
     <!-- Section Barang yang Dipesan -->
-    <div class="card mb-6" style="padding:20px;">
-        <h3 style="font-size:16px;font-weight:600;margin-bottom:16px;color:#1e293b;">Barang yang Dipesan (Item PO)</h3>
+    <div class="mb-6" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:10px; overflow:hidden;">
+        <div style="padding:16px 20px; border-bottom:1px solid #e2e8f0; display:flex; align-items:center; justify-content:space-between;">
+            <h3 style="font-size:15px; font-weight:700; margin:0; color:#0f172a;">Barang yang Dipesan (Item PO)</h3>
+            <span style="font-size:12px; color:#64748b; font-weight:500;">{{ $purchaseOrder->items->count() }} Item</span>
+        </div>
         @if($purchaseOrder->notes)
-            <div class="mb-4" style="background:#f8fafc;border-left:4px solid #64748b;padding:10px 14px;border-radius:4px;font-size:13px;white-space:pre-line;">
-                <span class="text-muted block font-semibold text-xs mb-1">Catatan Dokumen / Riwayat Short Close:</span>
+            <div style="background:#f8fafc; border-bottom:1px solid #e2e8f0; padding:10px 20px; font-size:12.5px; color:#334155; white-space:pre-line;">
+                <span style="font-size:11px; font-weight:600; color:#64748b; text-transform:uppercase; display:block; margin-bottom:2px;">Catatan Dokumen</span>
                 {{ $purchaseOrder->notes }}
             </div>
         @endif
-        <div class="table-wrap">
-            <table class="data-table">
+        <div class="table-wrap" style="overflow-x:auto;">
+            <table class="data-table" style="width:100%; border-collapse:collapse;">
                 <thead>
                     <tr>
-                        <th>#</th>
-                        <th>Material</th>
-                        <th class="text-center">Jumlah Dipesan</th>
+                        <th style="width:40px; text-align:center;">#</th>
+                        <th style="min-width:240px;">Material</th>
+                        <th class="text-center" style="white-space:nowrap;">Jumlah</th>
                         @if($purchaseOrder->status !== 'draft')
-                            <th class="text-center">Kesesuaian Fisik (Diterima)</th>
+                            <th class="text-center" style="white-space:nowrap;">Status Terima</th>
                         @endif
                         <th class="text-end" style="white-space:nowrap;">Harga Satuan</th>
                         <th class="text-end" style="white-space:nowrap;">Subtotal</th>
                         @if($canViewPrice)
-                            <th>Pajak (PPN)</th>
+                            <th style="min-width:170px;">Pajak (PPN)</th>
                             <th class="text-end" style="white-space:nowrap;">Total Item</th>
                         @endif
                     </tr>
                 </thead>
                 <tbody>
                     @foreach($purchaseOrder->items as $idx => $item)
+                    @php
+                        $mrObj = $item->materialRequestItem?->materialRequest;
+                        $mrWarehouse = $mrObj?->fromWarehouse?->name;
+                    @endphp
                     <tr>
-                        <td class="text-muted">{{ $idx + 1 }}</td>
+                        <td class="text-muted text-center">{{ $idx + 1 }}</td>
                         <td>
-                            <div>
-                                <strong>{{ $item->displayName() }}</strong>
-                                <span class="text-muted text-xs ms-1">({{ $item->displayUnit() }})</span>
+                            <div style="font-weight:600; color:#0f172a; font-size:13px;">
+                                {{ $item->displayName() }}
                             </div>
-                            @if($item->materialRequestItem && $item->materialRequestItem->materialRequest)
-                                <div class="mt-1">
-                                    <span class="badge" style="background:#e0f2fe;color:#0369a1;font-size:11px;font-weight:500;">
-                                        <x-lucide-link class="me-1" /> Dari Permintaan: #{{ $item->materialRequestItem->materialRequest->request_number }} ({{ $item->materialRequestItem->materialRequest->fromWarehouse?->name }})
-                                    </span>
-                                </div>
-                            @elseif($item->isCustom())
-                                <div class="mt-1">
-                                    <span class="badge" style="background:#fef3c7;color:#92400e;font-size:11px;font-weight:500;">
-                                        <x-lucide-tag class="me-1" /> Barang Baru / Pengadaan Khusus
-                                    </span>
-                                </div>
-                            @endif
 
-                            @if($item->displayNotes())
-                                <div class="mt-1" style="font-size:11.5px;color:#475569;">
-                                    <x-lucide-sticky-note class="text-amber-600 me-1" /> Catatan: <em>{{ $item->displayNotes() }}</em>
-                                </div>
-                            @endif
-
-                            @if($item->deliverySchedules && $item->deliverySchedules->count() > 0)
-                                <div class="mt-2" style="font-size:11px; background:#f8fafc; padding:6px 10px; border-radius:6px; border:1px solid #e2e8f0;">
-                                    <span style="color:#475569; font-weight:600;"><x-lucide-calendar-days class="me-1" /> Jadwal Kedatangan:</span>
-                                    <div class="mt-1" style="display:flex; flex-direction:column; gap:3px;">
-                                        @foreach($item->deliverySchedules as $sch)
-                                            <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
-                                                <span>
-                                                    <strong>{{ $sch->stage_label }}:</strong>
-                                                    {{ format_quantity($sch->planned_qty) }} {{ $item->displayUnit() }}
-                                                    (Rencana: {{ $sch->planned_date ? $sch->planned_date->format('d/m/Y') : '-' }})
-                                                </span>
-                                                <span>
-                                                    <span class="text-success fw-semibold">{{ format_quantity($sch->received_qty) }} tiba</span>
-                                                    @if($sch->status === 'received')
-                                                        <span class="badge" style="background:#dcfce7;color:#166534;font-size:9.5px;">Tuntas</span>
-                                                    @elseif($sch->is_late)
-                                                        <span class="badge" style="background:#fee2e2;color:#991b1b;font-size:9.5px;">Terlambat</span>
-                                                    @else
-                                                        <span class="badge" style="background:#e0f2fe;color:#0369a1;font-size:9.5px;">Menunggu</span>
-                                                    @endif
-                                                </span>
-                                            </div>
-                                        @endforeach
+                            <div style="font-size:11.5px; color:#64748b; margin-top:2px; line-height:1.45;">
+                                @if($mrObj)
+                                    <div>
+                                        Ref: <a href="{{ route('material-requests.show', $mrObj) }}" style="color:#475569; text-decoration:underline;">#{{ $mrObj->request_number }}</a>{{ $mrWarehouse ? " ({$mrWarehouse})" : '' }}
                                     </div>
-                                </div>
-                            @endif
+                                @elseif($item->isCustom())
+                                    <div>Barang Baru / Pengadaan Khusus</div>
+                                @endif
+
+                                @if($item->displayNotes())
+                                    <div>Catatan: {{ $item->displayNotes() }}</div>
+                                @endif
+
+                                @if($item->deliverySchedules && $item->deliverySchedules->count() > 0)
+                                    @foreach($item->deliverySchedules as $sch)
+                                        @php
+                                            $schStatusText = $sch->status === 'received' ? 'Tuntas' : ($sch->is_late ? 'Terlambat' : 'Menunggu');
+                                            $schStatusColor = $sch->status === 'received' ? '#15803d' : ($sch->is_late ? '#b91c1c' : '#64748b');
+                                        @endphp
+                                        <div>
+                                            {{ $sch->stage_label }} ({{ $sch->planned_date ? $sch->planned_date->format('d/m/Y') : '-' }})
+                                            &middot; {{ format_quantity($sch->received_qty) }}/{{ format_quantity($sch->planned_qty) }} {{ $item->displayUnit() }} tiba
+                                            &middot; <span style="color:{{ $schStatusColor }}; font-weight:600;">{{ $schStatusText }}</span>
+                                        </div>
+                                    @endforeach
+                                @endif
+                            </div>
                         </td>
-                        <td class="text-center">
-                            {{ format_quantity($item->quantity) }} {{ $item->displayUnit() }}
+                        <td class="text-center" style="white-space:nowrap; font-variant-numeric:tabular-nums;">
+                            <strong>{{ format_quantity($item->quantity) }}</strong>
+                            <span style="color:#64748b; font-size:11.5px;">{{ $item->displayUnit() }}</span>
                         </td>
                         @if($purchaseOrder->status !== 'draft')
                             @php
@@ -546,69 +550,57 @@
                                 $closedQty = (float) ($item->short_closed_qty ?? 0);
                                 $remainingQty = max(0, $orderedQty - $receivedQty - $lostQty - $closedQty);
                             @endphp
-                            <td class="text-center">
-                                <div style="display:flex;flex-direction:column;align-items:center;gap:3px;">
-                                    @if($receivedQty >= $orderedQty && $orderedQty > 0)
-                                        <span class="badge" style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;font-size:11px;font-weight:700;">
-                                            <x-lucide-check class="me-1" /> Sesuai Penuh ({{ format_quantity($receivedQty) }})
-                                        </span>
-                                    @elseif($receivedQty > 0)
-                                        <span class="badge" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;font-size:11px;font-weight:700;">
-                                            Sebagian ({{ format_quantity($receivedQty) }}/{{ format_quantity($orderedQty) }})
-                                        </span>
-                                        <span class="text-muted" style="font-size:10.5px;">Sisa: {{ format_quantity($remainingQty) }} {{ $item->displayUnit() }}</span>
-                                    @else
-                                        <span class="badge" style="background:#f1f5f9;color:#64748b;border:1px solid #cbd5e1;font-size:10.5px;font-weight:600;">
-                                            Belum Diterima
-                                        </span>
-                                    @endif
+                            <td class="text-center" style="white-space:nowrap; font-size:12px;">
+                                @if($receivedQty >= $orderedQty && $orderedQty > 0)
+                                    <span style="color:#15803d; font-weight:600;">Sesuai Penuh ({{ format_quantity($receivedQty) }})</span>
+                                @elseif($receivedQty > 0)
+                                    <span style="color:#1d4ed8; font-weight:600;">Sebagian ({{ format_quantity($receivedQty) }}/{{ format_quantity($orderedQty) }})</span>
+                                    <div style="font-size:11px; color:#64748b;">Sisa: {{ format_quantity($remainingQty) }} {{ $item->displayUnit() }}</div>
+                                @else
+                                    <span style="color:#64748b;">Belum Diterima</span>
+                                @endif
 
-                                    @if($lostQty > 0)
-                                        <span class="badge" style="background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;font-size:10px;">
-                                            Selisih Rusak/Hilang: {{ format_quantity($lostQty) }}
-                                        </span>
-                                    @endif
-                                    @if($closedQty > 0)
-                                        <span class="badge" style="background:#fef3c7;color:#92400e;border:1px solid #fde68a;font-size:10px;">
-                                            Ditutup: {{ format_quantity($closedQty) }}
-                                        </span>
-                                    @endif
-                                </div>
+                                @if($lostQty > 0)
+                                    <div style="font-size:11px; color:#b91c1c;">Rusak/Hilang: {{ format_quantity($lostQty) }}</div>
+                                @endif
+                                @if($closedQty > 0)
+                                    <div style="font-size:11px; color:#92400e;">Ditutup: {{ format_quantity($closedQty) }}</div>
+                                @endif
                             </td>
                         @endif
-                        <td class="text-end" style="white-space:nowrap;">
+                        <td class="text-end" style="white-space:nowrap; font-variant-numeric:tabular-nums;">
                             @if($canViewPrice)
                                 Rp {{ number_format($item->unit_price, 0, ',', '.') }}
                             @else
                                 <span class="text-muted">Rp 0</span>
                             @endif
                         </td>
-                        <td class="text-end" style="white-space:nowrap;">
+                        <td class="text-end" style="white-space:nowrap; font-variant-numeric:tabular-nums;">
                             @if($canViewPrice)
-                                <strong>Rp {{ number_format($item->subtotal, 0, ',', '.') }}</strong>
+                                <strong style="color:#0f172a;">Rp {{ number_format($item->subtotal, 0, ',', '.') }}</strong>
                             @else
                                 <span class="text-muted">Rp 0</span>
                             @endif
                         </td>
                         @if($canViewPrice)
-                            <td style="font-size:12px;">
+                            <td style="font-size:11.5px; white-space:nowrap;">
                                 @php
                                     $itemIsTaxed = (bool) ($item->is_ppn ?? false) && ($item->ppn_method ?? 'none') !== 'none';
                                 @endphp
                                 @if($itemIsTaxed)
-                                    <span class="badge" style="background:#fef3c7;color:#92400e;font-size:10.5px;font-weight:600;">
+                                    <div style="font-weight:600; color:#334155;">
                                         PPN {{ format_quantity($item->ppn_rate) }}% ({{ $item->ppn_method === 'include' ? 'Termasuk' : 'Belum Termasuk' }})
-                                    </span>
-                                    <div class="text-muted mt-1" style="font-size:11px;">
-                                        DPP: Rp {{ number_format($item->dpp_amount ?? 0, 0, ',', '.') }} &bull; PPN: Rp {{ number_format($item->ppn_amount ?? 0, 0, ',', '.') }}
+                                    </div>
+                                    <div style="color:#64748b; font-variant-numeric:tabular-nums;">
+                                        DPP: Rp {{ number_format($item->dpp_amount ?? 0, 0, ',', '.') }} &middot; PPN: Rp {{ number_format($item->ppn_amount ?? 0, 0, ',', '.') }}
                                     </div>
                                 @else
-                                    <span class="badge" style="background:#f1f5f9;color:#475569;font-size:10.5px;">Tidak Dikenakan PPN</span>
-                                    <div class="text-muted mt-1" style="font-size:11px;">PPN: Rp 0</div>
+                                    <div style="color:#64748b;">Non-PPN</div>
+                                    <div style="color:#94a3b8;">Rp 0</div>
                                 @endif
                             </td>
-                            <td class="text-end" style="white-space:nowrap;">
-                                <strong class="text-primary">Rp {{ number_format($item->effective_total_price, 0, ',', '.') }}</strong>
+                            <td class="text-end" style="white-space:nowrap; font-variant-numeric:tabular-nums;">
+                                <strong style="color:#0f172a;">Rp {{ number_format($item->effective_total_price, 0, ',', '.') }}</strong>
                             </td>
                         @endif
                     </tr>
@@ -627,35 +619,35 @@
                 $showTotal    = (float) ($purchaseOrder->total_amount ?? 0);
             @endphp
             <div class="mt-4 pt-4 flex justify-end" style="border-top:1px solid #e2e8f0;">
-                <div style="width:100%; max-width:480px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:14px 16px;">
+                <div style="width:100%; max-width:440px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:14px 16px;">
                     <div class="flex items-center justify-between mb-2 pb-2" style="border-bottom:1px solid #e2e8f0;">
-                        <span style="font-size:13px; font-weight:700; color:#0f172a;">Ringkasan Pembayaran PO</span>
-                        <span class="badge badge-secondary" style="font-size:10.5px;">{{ $purchaseOrder->ppn_method_label }}</span>
+                        <span style="font-size:12.5px; font-weight:700; color:#0f172a;">Ringkasan Nilai &amp; Pajak PO</span>
+                        <span style="font-size:11px; font-weight:600; color:#475569;">{{ $purchaseOrder->ppn_method_label }}</span>
                     </div>
                     <div class="space-y-1.5 text-sm">
                         <div class="flex justify-between">
-                            <span class="text-slate-600">Total Subtotal Seluruh Barang</span>
-                            <strong class="text-slate-800">Rp {{ number_format($showSubtotal, 0, ',', '.') }}</strong>
+                            <span class="text-slate-600">Subtotal Seluruh Barang</span>
+                            <strong class="text-slate-800" style="font-variant-numeric:tabular-nums;">Rp {{ number_format($showSubtotal, 0, ',', '.') }}</strong>
                         </div>
                         <div class="flex justify-between">
-                            <span class="text-slate-600">Total DPP Barang yang Dikenakan PPN</span>
-                            <strong class="text-slate-800">Rp {{ number_format($showDpp, 0, ',', '.') }}</strong>
+                            <span class="text-slate-600">DPP Kena PPN</span>
+                            <strong class="text-slate-800" style="font-variant-numeric:tabular-nums;">Rp {{ number_format($showDpp, 0, ',', '.') }}</strong>
                         </div>
                         <div class="flex justify-between">
-                            <span class="text-slate-600">Tarif PPN yang Digunakan</span>
+                            <span class="text-slate-600">Tarif PPN</span>
                             <strong class="text-slate-800">{{ $showRateStr }}</strong>
                         </div>
                         <div class="flex justify-between">
                             <span class="text-slate-600">Total PPN</span>
-                            <strong class="text-amber-700">Rp {{ number_format($showPpn, 0, ',', '.') }}</strong>
+                            <strong class="text-slate-800" style="font-variant-numeric:tabular-nums;">Rp {{ number_format($showPpn, 0, ',', '.') }}</strong>
                         </div>
                         <div class="flex justify-between">
-                            <span class="text-slate-600">Total Barang yang Tidak Dikenakan PPN</span>
-                            <strong class="text-slate-700">Rp {{ number_format($showNonPpn, 0, ',', '.') }}</strong>
+                            <span class="text-slate-600">Barang Non-PPN</span>
+                            <strong class="text-slate-700" style="font-variant-numeric:tabular-nums;">Rp {{ number_format($showNonPpn, 0, ',', '.') }}</strong>
                         </div>
-                        <div class="flex justify-between pt-2 mt-1" style="border-top:1.5px solid #cbd5e1;">
-                            <span style="font-weight:700; color:#0f172a;">Total Keseluruhan Purchase Order</span>
-                            <strong style="font-size:16px; color:#0f766e;">Rp {{ number_format($showTotal, 0, ',', '.') }}</strong>
+                        <div class="flex justify-between pt-2 mt-1" style="border-top:1px solid #cbd5e1;">
+                            <span style="font-weight:700; color:#0f172a;">Total Keseluruhan PO</span>
+                            <strong style="font-size:15px; color:#0f172a; font-variant-numeric:tabular-nums;">Rp {{ number_format($showTotal, 0, ',', '.') }}</strong>
                         </div>
                     </div>
                 </div>
@@ -663,6 +655,7 @@
         @endif
     </div>
 
+    @unless(auth()->user()?->hasRole('Admin Pengadaan'))
     <!-- SECTION BARU: Verifikasi Penerimaan Barang Fisik Lapangan (Goods Receipts / GR) -->
     <div class="card mb-6" style="padding:20px;border:2px solid #bfdbfe;background:#ffffff;">
         <div class="flex justify-between items-center mb-4 flex-wrap gap-2">
@@ -843,6 +836,7 @@
             </table>
         </div>
     </div>
+    @endunless
 
     {{-- MODAL PELUNASAN PEMBAYARAN PO KE SUPPLIER --}}
     @if($purchaseOrder->status !== 'cancelled' && $purchaseOrder->payment_condition !== 'paid' && ($canSettlePo ?? false))
