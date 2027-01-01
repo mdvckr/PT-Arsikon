@@ -91,7 +91,7 @@
                                 </label>
                                 <div class="input-icon-wrap">
                                     <x-lucide-key-round class="input-icon" />
-                                    <input type="password" id="userPassword" name="password" class="form-control with-icon with-eye" required minlength="8" placeholder="Minimal 8 karakter">
+                                    <input type="password" id="userPassword" name="password" class="form-control with-icon with-eye" required minlength="6" placeholder="Minimal 6 karakter">
                                     <button type="button" class="password-eye-btn" onclick="toggleUserPassword('userPassword', this)" aria-label="Tampilkan password" title="Lihat / sembunyikan password">
                                         <span class="eye-open"><x-lucide-eye class="w-4 h-4" /></span>
                                         <span class="eye-closed" style="display:none;"><x-lucide-eye-off class="w-4 h-4" /></span>
@@ -105,7 +105,7 @@
                                 </label>
                                 <div class="input-icon-wrap">
                                     <x-lucide-check-check class="input-icon" />
-                                    <input type="password" id="userPasswordConfirm" name="password_confirmation" class="form-control with-icon with-eye" required minlength="8" placeholder="Ulangi password di atas">
+                                    <input type="password" id="userPasswordConfirm" name="password_confirmation" class="form-control with-icon with-eye" required minlength="6" placeholder="Ulangi password di atas">
                                     <button type="button" class="password-eye-btn" onclick="toggleUserPassword('userPasswordConfirm', this)" aria-label="Tampilkan konfirmasi password" title="Lihat / sembunyikan password">
                                         <span class="eye-open"><x-lucide-eye class="w-4 h-4" /></span>
                                         <span class="eye-closed" style="display:none;"><x-lucide-eye-off class="w-4 h-4" /></span>

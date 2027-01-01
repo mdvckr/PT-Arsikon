@@ -25,15 +25,9 @@ class AppServiceProvider extends ServiceProvider
         // Cegah silent failure pada mass-assignment saat development/testing
         Model::preventSilentlyDiscardingAttributes(!app()->isProduction());
 
-        // Kebijakan Kompleksitas Password Default (Layer 4.2 / High-Security Hardening)
+        // Kebijakan Password Standar (minimal 6 karakter)
         Password::defaults(function () {
-            $rule = Password::min(8)
-                ->letters()
-                ->mixedCase()
-                ->numbers()
-                ->symbols();
-
-            return app()->isProduction() ? $rule->uncompromised() : $rule;
+            return Password::min(6);
         });
 
         \Illuminate\Support\Facades\Blade::directive('qty', function ($expression) {

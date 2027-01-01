@@ -927,7 +927,7 @@
                                     <x-lucide-shield-check class="w-4 h-4" />
                                 </div>
                                 <input type="password" id="update_password_password" name="password" 
-                                    class="input-clean-field" autocomplete="new-password" placeholder="Minimal 8 karakter..."
+                                    class="input-clean-field" autocomplete="new-password" placeholder="Minimal 6 karakter..."
                                     oninput="calcPasswordStrength(this.value)">
                                 <button type="button" class="input-eye-toggle" onclick="togglePass('update_password_password', this)">
                                     <span class="eye-open"><x-lucide-eye class="w-4 h-4" /></span>
@@ -984,7 +984,7 @@
                     <div class="flex items-center justify-between pt-4 border-t border-slate-100 flex-wrap gap-3">
                         <span class="text-xs text-slate-500 flex items-center gap-1.5">
                             <x-lucide-info class="w-4 h-4 text-blue-700" />
-                            Gunakan kombinasi minimal 8 karakter huruf dan angka.
+                            Gunakan minimal 6 karakter.
                         </span>
                         <button type="submit" class="btn-clean-navy">
                             <x-lucide-shield class="w-4 h-4" />

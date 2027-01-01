@@ -138,7 +138,7 @@
                                 </label>
                                 <div class="input-icon-wrap">
                                     <x-lucide-key-round class="input-icon" />
-                                    <input type="password" id="userPassword" name="password" class="form-control with-icon with-eye" placeholder="Minimal 8 karakter">
+                                    <input type="password" id="userPassword" name="password" class="form-control with-icon with-eye" placeholder="Minimal 6 karakter">
                                     <button type="button" class="password-eye-btn" onclick="toggleUserPassword('userPassword', this)" aria-label="Tampilkan password" title="Lihat / sembunyikan password">
                                         <span class="eye-open"><x-lucide-eye class="w-4 h-4" /></span>
                                         <span class="eye-closed" style="display:none;"><x-lucide-eye-off class="w-4 h-4" /></span>
