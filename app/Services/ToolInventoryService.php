@@ -359,4 +359,69 @@ class ToolInventoryService {
             return $inventory->fresh();
         });
     }
+
+    /**
+     * Transfer tool stock from source warehouse into destination warehouse upon Surat Jalan confirmation.
+     */
+    public function receiveFromDistribution(
+        Warehouse $fromWarehouse,
+        Warehouse $toWarehouse,
+        Tool $tool,
+        int $quantity,
+        bool $isLoanAssignment = false
+    ): ToolInventory {
+        if ($quantity <= 0) {
+            throw new Exception('Quantity must be positive.');
+        }
+
+        return DB::transaction(function () use ($fromWarehouse, $toWarehouse, $tool, $quantity, $isLoanAssignment) {
+            // 1. Tambahkan stok alat ke ToolInventory gudang tujuan
+            $destInventory = ToolInventory::where('warehouse_id', $toWarehouse->id)
+                ->where('tool_id', $tool->id)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$destInventory) {
+                $destInventory = ToolInventory::create([
+                    'warehouse_id'      => $toWarehouse->id,
+                    'tool_id'           => $tool->id,
+                    'stock_total'       => 0,
+                    'stock_available'   => 0,
+                    'stock_borrowed'    => 0,
+                    'stock_maintenance' => 0,
+                    'stock_damaged'     => 0,
+                ]);
+                $destInventory = ToolInventory::where('id', $destInventory->id)->lockForUpdate()->first();
+            }
+
+            $destInventory->increment('stock_total', $quantity);
+            $destInventory->increment('stock_available', $quantity);
+            $destInventory->validateInvariants();
+
+            // 2. Jika bukan peminjaman (murni mutasi antar gudang), pindahkan stok dari gudang asal agar total global tetap konsisten
+            if ($fromWarehouse->id !== $toWarehouse->id && !$isLoanAssignment) {
+                $sourceInventory = ToolInventory::where('warehouse_id', $fromWarehouse->id)
+                    ->where('tool_id', $tool->id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($sourceInventory) {
+                    $releaseBorrowed = min($quantity, (int) $sourceInventory->stock_borrowed);
+                    if ($releaseBorrowed > 0) {
+                        $sourceInventory->decrement('stock_borrowed', $releaseBorrowed);
+                        $sourceInventory->decrement('stock_total', min($releaseBorrowed, (int) $sourceInventory->stock_total));
+                    }
+                    $sourceInventory->validateInvariants();
+                }
+
+                $toolRelease = min($quantity, (int) $tool->stock_borrowed);
+                if ($toolRelease > 0) {
+                    $tool->decrement('stock_borrowed', $toolRelease);
+                    $tool->increment('stock_available', $toolRelease);
+                }
+            }
+
+            return $destInventory->fresh();
+        });
+    }
 }

@@ -111,7 +111,7 @@
     {{-- Top Action & Header Bar --}}
     @php
         $statusBadge = match($distribution->status) {
-            'draft'      => '<span class="badge" style="background:#fffbeb;color:#b45309;border:1px solid #fde68a;font-size:10.5px;padding:2px 8px;border-radius:12px;font-weight:600;"><x-lucide-clock class="me-1" />Draft</span>',
+            'draft'      => '<span class="badge" style="background:#fffbeb;color:#b45309;border:1px solid #fde68a;font-size:10.5px;padding:2px 8px;border-radius:12px;font-weight:600;"><x-lucide-clock class="me-1" />Belum Dikirim</span>',
             'in_transit' => '<span class="badge" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;font-size:10.5px;padding:2px 8px;border-radius:12px;font-weight:600;"><x-lucide-truck class="me-1" />Dalam Pengiriman</span>',
             'completed'  => '<span class="badge" style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;font-size:10.5px;padding:2px 8px;border-radius:12px;font-weight:600;"><x-lucide-check-check class="me-1" />Selesai</span>',
             'cancelled'  => '<span class="badge" style="background:#f1f5f9;color:#64748b;border:1px solid #cbd5e1;font-size:10.5px;padding:2px 8px;border-radius:12px;font-weight:600;"><x-lucide-ban class="me-1" />Dibatalkan</span>',
@@ -161,7 +161,7 @@
                 <div class="card" style="border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;overflow:hidden;">
                     <div class="card-body" style="padding:10px 14px;display:flex;align-items:center;gap:8px;font-size:12px;color:#64748b;">
                         <x-lucide-info class="text-primary" />
-                        <span>Surat Jalan berstatus draft. Pengiriman hanya dapat diproses oleh petugas di <strong>{{ $distribution->fromWarehouse?->name }}</strong>.</span>
+                        <span>Surat Jalan belum dikirim. Pengiriman hanya dapat diproses oleh petugas di <strong>{{ $distribution->fromWarehouse?->name }}</strong>.</span>
                     </div>
                 </div>
             @endif

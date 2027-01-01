@@ -405,9 +405,13 @@ class DistributionController extends Controller
             'items.*.qty_lost'               => 'nullable|numeric|min:0',
         ]);
 
-        $this->service->receive($distribution, $request->items, auth()->id(), $request->filled('surat_jalan') ? $request->surat_jalan : null);
+        try {
+            $this->service->receive($distribution, $request->items, auth()->id(), $request->filled('surat_jalan') ? $request->surat_jalan : null);
 
-        return back()->with('success', "Penerimaan Surat Jalan #{$distribution->distribution_number} berhasil dikonfirmasi. Stok telah diperbarui ke inventaris.");
+            return back()->with('success', "Penerimaan Surat Jalan #{$distribution->distribution_number} berhasil dikonfirmasi. Stok telah diperbarui ke inventaris.");
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Gagal mengonfirmasi penerimaan: ' . $e->getMessage());
+        }
     }
 
     // ── Helper ────────────────────────────────────────────────────────────

@@ -127,7 +127,7 @@
         <a href="{{ route('distributions.index', array_filter(['status' => 'draft', 'search' => request('search')])) }}" 
            class="btn btn-sm {{ request('status') === 'draft' ? 'btn-primary' : 'btn-light border' }}" 
            style="border-radius:20px;padding:4px 14px;font-size:12px;font-weight:600;">
-           Draft
+           Belum Dikirim
         </a>
     </div>
 
@@ -145,7 +145,7 @@
                     <label class="form-label" style="font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;">Status</label>
                     <select name="status" class="form-control" onchange="this.form.submit()">
                         <option value="">Semua Status</option>
-                        <option value="draft" {{ request('status') === 'draft' ? 'selected' : '' }}>Draft</option>
+                        <option value="draft" {{ request('status') === 'draft' ? 'selected' : '' }}>Belum Dikirim</option>
                         <option value="in_transit" {{ request('status') === 'in_transit' ? 'selected' : '' }}>Dalam Pengiriman</option>
                         <option value="completed" {{ request('status') === 'completed' ? 'selected' : '' }}>Selesai / Diterima</option>
                         <option value="cancelled" {{ request('status') === 'cancelled' ? 'selected' : '' }}>Dibatalkan</option>
@@ -200,7 +200,7 @@
                         </td>
                         <td class="nowrap text-center">
                             @if($dist->status === 'draft')
-                                <span class="badge" style="background:#fffbeb;color:#b45309;border:1px solid #fde68a;font-size:10.5px;padding:2px 7px;border-radius:12px;font-weight:600;white-space:nowrap;"><x-lucide-clock class="me-1" style="font-size:9px;" />Draft</span>
+                                <span class="badge" style="background:#fffbeb;color:#b45309;border:1px solid #fde68a;font-size:10.5px;padding:2px 7px;border-radius:12px;font-weight:600;white-space:nowrap;"><x-lucide-clock class="me-1" style="font-size:9px;" />Belum Dikirim</span>
                             @elseif($dist->status === 'in_transit')
                                 <span class="badge" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;font-size:10.5px;padding:2px 7px;border-radius:12px;font-weight:600;white-space:nowrap;"><x-lucide-truck class="me-1" style="font-size:9px;" />Dalam Pengiriman</span>
                             @elseif($dist->status === 'completed')

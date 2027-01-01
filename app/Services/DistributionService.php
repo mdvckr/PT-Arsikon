@@ -399,7 +399,16 @@ class DistributionService {
                 ]);
 
                 if ($distributionItem->isTool()) {
-                    // Stok alat dikelola via tool assignment
+                    $tool = $distributionItem->tool;
+                    if ($tool && (int) $qtyReceived > 0 && $distribution->fromWarehouse && $distribution->toWarehouse) {
+                        $this->toolInvService->receiveFromDistribution(
+                            $distribution->fromWarehouse,
+                            $distribution->toWarehouse,
+                            $tool,
+                            (int) $qtyReceived,
+                            !empty($distributionItem->tool_assignment_id)
+                        );
+                    }
                     continue;
                 }
 

@@ -384,7 +384,7 @@
                     {{-- Status note --}}
                     <div style="background:#f8fafc;border-left:3px solid #3b82f6;border-radius:0 6px 6px 0;padding:8px 12px;margin-bottom:18px;font-size:11.5px;color:#475569;line-height:1.45;">
                         <x-lucide-info class="text-primary" style="margin-right:4px;" />
-                        Surat jalan berstatus <strong>Draft</strong> sebelum diverifikasi dan dikirim.
+                        Surat jalan berstatus <strong>Belum Dikirim</strong> sebelum diverifikasi dan dikirim.
                     </div>
 
                     {{-- Submit Button --}}
